@@ -2,8 +2,8 @@ const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
 const ENCRYPTION_VERSION = "v1";
-const HKDF_SALT = textEncoder.encode("gchat-mcp-server:kv-encryption");
-const HKDF_INFO = textEncoder.encode("aes-256-gcm:google-tokens:v1");
+const HKDF_SALT = textEncoder.encode("ai-bridge:token-store:encryption");
+const HKDF_INFO = textEncoder.encode("aes-256-gcm:tokens:v1");
 
 export function base64UrlEncode(bytes: Uint8Array): string {
   let binary = "";

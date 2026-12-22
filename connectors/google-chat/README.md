@@ -1,4 +1,4 @@
-# Google Chat Remote MCP Server (`mcp-server/`)
+# Google Chat Connector (`connectors/google-chat/`)
 
 Cloudflare Worker that acts as an OAuth 2.1 authorization server (via `@cloudflare/workers-oauth-provider`) proxying Google Workspace OAuth 2.0, and exposes a stateless Streamable HTTP MCP endpoint at `/mcp` (via `@modelcontextprotocol/sdk`).
 
@@ -63,7 +63,7 @@ Developers sign in once through their browser using standard PKCE OAuth. No Goog
 
 ## Cloudflare Worker Deployment
 
-Run these commands from `mcp-server/`:
+Run these commands from `connectors/google-chat/`:
 
 ```bash
 # 1. Install dependencies & verify TypeScript compiles
@@ -118,7 +118,7 @@ curl https://gchat-mcp-server.<YOUR_SUBDOMAIN>.workers.dev/health
 # Expected: {"ok":true,"service":"gchat-mcp-server"}
 ```
 
-Make sure that exact origin's `/callback` URL is registered in your Google Cloud OAuth Client's **Authorized redirect URIs**, and update `claude-plugin/.mcp.json` with `https://<WORKER_SUBDOMAIN>.workers.dev/mcp`.
+Make sure that exact origin's `/callback` URL is registered in your Google Cloud OAuth Client's **Authorized redirect URIs**, and update `plugin/.mcp.json` with `https://<WORKER_SUBDOMAIN>.workers.dev/mcp`.
 
 ---
 
@@ -134,7 +134,7 @@ Note: `.dev.vars` is gitignored and never deployed.
 
 ## Security Notes
 
-- **Zero secrets on developer laptops**: Only the public Worker `/mcp` URL lives in `claude-plugin/.mcp.json`.
+- **Zero secrets on developer laptops**: Only the public Worker `/mcp` URL lives in `plugin/.mcp.json`.
 - **Encrypted tokens at rest**: Google access and refresh tokens are encrypted with AES-256-GCM (HKDF-derived from `COOKIE_ENCRYPTION_KEY`) before storage in `OAUTH_KV`.
 - **CSRF & replay protection**: `/authorize` enforces a double-submit CSRF cookie; `/callback` enforces a short-lived `HttpOnly` state-binding cookie, single-use KV state deletion, and upstream PKCE (`S256`).
 - **Path validation**: `send_message` strictly validates `space_name` against `^spaces/[a-zA-Z0-9_-]+$` before calling Google Chat.

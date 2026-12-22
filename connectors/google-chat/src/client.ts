@@ -1,12 +1,10 @@
-import {
-  DEFAULT_SPACE_PAGE_SIZE,
-  GOOGLE_CHAT_API_BASE,
-  MAX_MESSAGE_LENGTH,
-  MAX_SPACE_PAGES,
-} from "./config";
 import type { ChatSpace, SentMessage } from "./types";
 
+const GOOGLE_CHAT_API_BASE = "https://chat.googleapis.com/v1";
 const SPACE_NAME_REGEX = /^spaces\/[a-zA-Z0-9_-]+$/;
+const MAX_SPACE_PAGES = 20;
+const DEFAULT_SPACE_PAGE_SIZE = 100;
+const MAX_MESSAGE_LENGTH = 32_000;
 
 export class GoogleChatApiError extends Error {
   constructor(
@@ -133,15 +131,12 @@ export async function listSpaces(
     });
 
     if (!response.ok) {
-      const rawBody = await response.text();
-      throw parseGoogleChatError(response.status, rawBody, "list_spaces");
+      throw parseGoogleChatError(response.status, await response.text(), "list_spaces");
     }
 
     const data = (await response.json()) as RawListSpacesResponse;
     for (const space of data.spaces ?? []) {
-      if (!space.name) {
-        continue;
-      }
+      if (!space.name) continue;
       spaces.push({
         name: space.name,
         displayName: space.displayName ?? "(Unnamed Space / DM)",
@@ -149,15 +144,11 @@ export async function listSpaces(
       });
     }
 
-    if (!data.nextPageToken) {
-      break;
-    }
-
+    if (!data.nextPageToken) break;
     if (page === MAX_SPACE_PAGES - 1) {
       truncated = true;
       break;
     }
-
     pageToken = data.nextPageToken;
   }
 
@@ -167,12 +158,8 @@ export async function listSpaces(
 interface RawCreateMessageResponse {
   name?: string;
   createTime?: string;
-  thread?: {
-    name?: string;
-  };
-  space?: {
-    name?: string;
-  };
+  thread?: { name?: string };
+  space?: { name?: string };
 }
 
 export async function sendMessage(
@@ -211,8 +198,7 @@ export async function sendMessage(
   });
 
   if (!response.ok) {
-    const rawBody = await response.text();
-    throw parseGoogleChatError(response.status, rawBody, "send_message", trimmedSpace);
+    throw parseGoogleChatError(response.status, await response.text(), "send_message", trimmedSpace);
   }
 
   const data = (await response.json()) as RawCreateMessageResponse;

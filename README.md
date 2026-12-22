@@ -1,28 +1,57 @@
 # ai-bridge
 
-Central hub for Thorne Consulting's MCP servers, Claude Code plugins, skills, and AI resources.
+Central monorepo for Thorne Consulting's remote MCP servers, Claude Code plugins, skills, and self-hosted platform extensions.
 
-Currently includes:
+## Repository Layout
 
-1. [`mcp-server/`](./mcp-server/) — Remote Streamable HTTP MCP server on Cloudflare Workers using `@cloudflare/workers-oauth-provider` and `@modelcontextprotocol/sdk`. Proxies Google Workspace OAuth 2.0, encrypts refresh tokens in Cloudflare KV (`OAUTH_KV`), and exposes `list_spaces` and `send_message`.
-2. [`claude-plugin/`](./claude-plugin/) — Shareable Claude Code Plugin (`gchat-update`) with zero client secrets, pointing to the deployed Worker `/mcp` endpoint and providing the `send_update` skill.
+```text
+ai-bridge/
+├── .claude-plugin/
+│   └── marketplace.json            # Team Claude Code plugin marketplace
+├── .github/workflows/
+│   └── ci.yml                      # Typecheck, manifest validation, Wrangler dry-run
+├── packages/
+│   ├── auth-core/                  # Shared OAuth 2.1 proxy, API-token linking, AES-256-GCM encryption
+│   └── mcp-kit/                    # Shared Web Standard Streamable HTTP MCP Worker wrapper
+├── connectors/
+│   └── google-chat/                # Google Chat MCP Worker + gchat-update Claude Code plugin
+├── extensions/                     # Platform-side plugins (e.g., custom Kimai 2 PHP/Symfony bundles)
+└── docs/
+    └── adding-a-connector.md       # Checklist for adding new connectors
+```
 
-## Admin Deployment Checklist (One Time)
+## Planned Connectors
 
-1. Enable **Google Chat API** (`chat.googleapis.com`) and save the basic Chat App card in Google Cloud Console.
-2. Create an **Internal Web OAuth Client** with redirect URI `https://<WORKER_SUBDOMAIN>.workers.dev/callback`.
-3. In `mcp-server/`, create `OAUTH_KV` with `npx wrangler kv namespace create OAUTH_KV` and paste its ID into `mcp-server/wrangler.toml`.
-4. Set Worker secrets:
-   - `npx wrangler secret put GOOGLE_CLIENT_ID`
-   - `npx wrangler secret put GOOGLE_CLIENT_SECRET`
-   - `openssl rand -hex 32 | npx wrangler secret put COOKIE_ENCRYPTION_KEY`
-5. Deploy with `npm run deploy` inside `mcp-server/` (see [`mcp-server/README.md`](./mcp-server/README.md) for full details).
-6. Update the URL in `claude-plugin/.mcp.json` to `https://<WORKER_SUBDOMAIN>.workers.dev/mcp` and share/commit the plugin directory with your team.
+| Connector | Auth Adapter | Status |
+| --- | --- | --- |
+| [`google-chat`](./connectors/google-chat/) | `OAuthProxyAdapter` (Google Workspace OAuth 2.0) | Ready |
+| `kimai` | `TokenLinkAdapter` (Kimai 2 Bearer API token) | Planned |
+| `outline` | `OAuthProxyAdapter` or `TokenLinkAdapter` | Planned |
+| `github` | `OAuthProxyAdapter` (GitHub App OAuth) | Planned |
 
-## Teammate Install Checklist
+## Quick Commands
 
-1. Start Claude Code with the plugin loaded (either via your team's marketplace or locally with `claude --plugin-dir /path/to/ai-bridge/claude-plugin`).
-2. Run `/mcp` inside Claude Code.
-3. Select **gchat** and click **Authenticate**.
-4. Complete the Google Workspace sign-in in your browser.
-5. Ask Claude Code to send an update (e.g. *"Send an update about my recent commits to #engineering"*). Claude will draft 2–4 bullets, look up the space via `list_spaces`, ask for confirmation, and post via `send_message` under your Google account.
+```bash
+# Install all workspaces from repo root
+npm install
+
+# Typecheck packages and connectors
+npm run typecheck
+
+# Validate plugin and marketplace JSON manifests
+npm run validate:plugins
+```
+
+## Deployment & Usage
+
+- **Google Chat setup & deploy:** see [`connectors/google-chat/README.md`](./connectors/google-chat/README.md)
+- **Adding a new connector:** see [`docs/adding-a-connector.md`](./docs/adding-a-connector.md)
+- **Self-hosted platform extensions (e.g., Kimai PHP plugins):** see [`extensions/README.md`](./extensions/README.md)
+
+### Teammate Install (Claude Code Marketplace)
+
+```text
+/plugin marketplace add Thorne-Consulting/ai-bridge
+```
+
+Then install `gchat-update`, run `/mcp`, select **gchat**, and click **Authenticate**.

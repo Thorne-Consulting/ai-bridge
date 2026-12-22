@@ -1,9 +1,9 @@
 {
-  "name": "gchat-mcp-server",
+  "name": "@ai-bridge/google-chat",
   "version": "1.0.0",
   "private": true,
-  "description": "Remote MCP server on Cloudflare Workers for posting to Google Chat via Google Workspace OAuth",
   "type": "module",
+  "description": "Remote MCP server on Cloudflare Workers for posting to Google Chat via Google Workspace OAuth",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
@@ -11,6 +11,8 @@
     "cf-typegen": "wrangler types"
   },
   "dependencies": {
+    "@ai-bridge/auth-core": "*",
+    "@ai-bridge/mcp-kit": "*",
     "@cloudflare/workers-oauth-provider": "^1.5.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "zod": "^3.25.0"
