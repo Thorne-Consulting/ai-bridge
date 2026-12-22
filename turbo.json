@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "typecheck": {
+      "dependsOn": ["^typecheck"],
+      "inputs": ["src/**/*.ts", "tsconfig.json", "../../tsconfig.base.json", "package.json"],
+      "outputs": []
+    },
+    "build": {
+      "dependsOn": ["^typecheck"],
+      "inputs": ["src/**/*.ts", "wrangler.toml", "tsconfig.json", "../../tsconfig.base.json", "package.json"],
+      "outputs": ["dist/**"]
+    }
+  }
+}

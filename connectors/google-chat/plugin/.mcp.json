@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "gchat": {
+      "type": "http",
+      "url": "https://<WORKER_SUBDOMAIN>.workers.dev/mcp"
+    }
+  }
+}
