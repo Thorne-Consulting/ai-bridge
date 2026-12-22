@@ -36,8 +36,9 @@ connectors/<name>/
 ## 3. Register It in the Repo
 
 1. Add the plugin entry to [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json).
-2. Add a dry-run bundle step to [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) and include the new plugin JSON paths in the root `validate:plugins` script in [`package.json`](../package.json).
-3. Run `npm install && npm run typecheck && npm run validate:plugins` from the repo root.
+2. Ensure `connectors/<name>/package.json` defines `"typecheck": "tsc --noEmit"` and `"build": "wrangler deploy --dry-run --outdir dist"` — Turborepo picks both up automatically in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
+3. Include the new plugin JSON paths in the root `validate:plugins` script in [`package.json`](../package.json).
+4. Run `npm install && npm run typecheck && npm run build && npm run validate:plugins` from the repo root.
 
 ## 4. Deploy (Isolated per Connector)
 
