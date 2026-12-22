@@ -1,0 +1,153 @@
+name: Deploy Connectors
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "connectors/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.base.json"
+      - "turbo.json"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+    inputs:
+      connector:
+        description: "Connector to deploy"
+        required: true
+        type: choice
+        default: "google-chat"
+        options:
+          - all
+          - google-chat
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      connectors: ${{ steps.filter.outputs.connectors }}
+      has_connectors: ${{ steps.filter.outputs.has_connectors }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine connectors to deploy
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_CONNECTOR: ${{ inputs.connector }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          # Add new Worker connector folder names here (and in workflow_dispatch options above).
+          ALL_CONNECTORS='["google-chat"]'
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$INPUT_CONNECTOR" = "all" ]; then
+              SELECTED="$ALL_CONNECTORS"
+            else
+              SELECTED="$(jq -cn --arg c "$INPUT_CONNECTOR" '[$c]')"
+            fi
+          else
+            if [ -z "$BEFORE_SHA" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+              CHANGED_FILES="$(git diff-tree --no-commit-id --name-only -r HEAD)"
+            else
+              CHANGED_FILES="$(git diff --name-only "$BEFORE_SHA" "$AFTER_SHA")"
+            fi
+
+            echo "Changed files:"
+            echo "$CHANGED_FILES"
+
+            if echo "$CHANGED_FILES" | grep -qE '^(packages/|package\.json$|package-lock\.json$|tsconfig\.base\.json$|turbo\.json$|\.github/workflows/deploy\.yml$)'; then
+              SELECTED="$ALL_CONNECTORS"
+            else
+              SELECTED="$(echo "$ALL_CONNECTORS" | jq -c --arg files "$CHANGED_FILES" '
+                map(select(
+                  . as $name |
+                  ($files | split("\n") | any(startswith("connectors/" + $name + "/")))
+                ))
+              ')"
+            fi
+          fi
+
+          COUNT="$(echo "$SELECTED" | jq 'length')"
+          echo "Selected connectors ($COUNT): $SELECTED"
+          echo "connectors=$SELECTED" >> "$GITHUB_OUTPUT"
+          if [ "$COUNT" -gt 0 ]; then
+            echo "has_connectors=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_connectors=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.has_connectors == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ matrix.connector }}
+    strategy:
+      fail-fast: false
+      matrix:
+        connector: ${{ fromJson(needs.detect-changes.outputs.connectors) }}
+    concurrency:
+      group: deploy-${{ matrix.connector }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify Cloudflare credentials & KV config
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CONNECTOR: ${{ matrix.connector }}
+        shell: bash
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Missing GitHub secret CLOUDFLARE_API_TOKEN (add it under Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing GitHub secret CLOUDFLARE_ACCOUNT_ID (add it under Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+          WRANGLER_TOML="connectors/${CONNECTOR}/wrangler.toml"
+          if grep -q "REPLACE_WITH_YOUR_OAUTH_KV_NAMESPACE_ID" "$WRANGLER_TOML"; then
+            echo "::error::$WRANGLER_TOML still contains placeholder OAUTH_KV id. Create the KV namespace with 'npx wrangler kv namespace create OAUTH_KV' and commit the real id."
+            exit 1
+          fi
+
+      - name: Deploy ${{ matrix.connector }} to Cloudflare Workers
+        working-directory: connectors/${{ matrix.connector }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
+
+      - name: Health check (when MCP_RESOURCE_URL is configured)
+        env:
+          CONNECTOR: ${{ matrix.connector }}
+        shell: bash
+        run: |
+          RESOURCE_URL="$(sed -nE 's/^[[:space:]]*MCP_RESOURCE_URL[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "connectors/${CONNECTOR}/wrangler.toml" | head -n 1)"
+          if [ -z "$RESOURCE_URL" ]; then
+            echo "MCP_RESOURCE_URL not set in wrangler.toml; skipping automated /health check."
+            exit 0
+          fi
+          HEALTH_URL="$(node -e 'const u = new URL(process.argv[1]); console.log(u.origin + "/health");' "$RESOURCE_URL")"
+          echo "Checking $HEALTH_URL ..."
+          curl -sf --retry 5 --retry-delay 2 --retry-all-errors "$HEALTH_URL"
+          echo ""
