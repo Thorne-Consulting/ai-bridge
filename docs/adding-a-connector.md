@@ -40,12 +40,13 @@ connectors/<name>/
 3. Include the new plugin JSON paths in the root `validate:plugins` script in [`package.json`](../package.json).
 4. Run `npm install && npm run typecheck && npm run build && npm run validate:plugins` from the repo root.
 
-## 4. Deploy (Isolated per Connector)
+## 4. Deploy (Automated CD + One-Time Setup)
 
-- Create a dedicated KV namespace: `npx wrangler kv namespace create OAUTH_KV`
-- Put upstream secrets via `npx wrangler secret put ...`
-- Set `MCP_RESOURCE_URL` in `connectors/<name>/wrangler.toml`
-- Run `npm run deploy` inside `connectors/<name>/`
+- Create a dedicated KV namespace: `npx wrangler kv namespace create OAUTH_KV` and commit its ID into `connectors/<name>/wrangler.toml`.
+- Put upstream runtime secrets in Cloudflare (one time; preserved across CD deploys): `npx wrangler secret put ...`
+- Set `MCP_RESOURCE_URL` in `connectors/<name>/wrangler.toml` so CD runs a post-deploy `/health` smoke check.
+- Register `<name>` in `ALL_CONNECTORS` and `workflow_dispatch.inputs.connector.options` in [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml).
+- Every merge to `main` touching `connectors/<name>/**` or `packages/**` deploys automatically. You can also run `npm run deploy` inside `connectors/<name>/` or trigger **Deploy Connectors** manually in GitHub Actions.
 
 ## When NOT to Use Cloudflare Workers
 

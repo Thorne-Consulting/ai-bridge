@@ -2,7 +2,7 @@
   "mcpServers": {
     "gchat": {
       "type": "http",
-      "url": "https://<WORKER_SUBDOMAIN>.workers.dev/mcp"
+      "url": "https://gchat-mcp-server.mythorneai.workers.dev/mcp"
     }
   }
 }

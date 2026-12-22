@@ -9,7 +9,8 @@ ai-bridge/
 ├── .claude-plugin/
 │   └── marketplace.json            # Team Claude Code plugin marketplace
 ├── .github/workflows/
-│   └── ci.yml                      # Typecheck, manifest validation, Wrangler dry-run
+│   ├── ci.yml                      # Typecheck, manifest validation, Wrangler dry-run
+│   └── deploy.yml                  # Path-filtered Cloudflare Workers CD on push to main
 ├── packages/
 │   ├── auth-core/                  # Shared OAuth 2.1 proxy, API-token linking, AES-256-GCM encryption
 │   └── mcp-kit/                    # Shared Web Standard Streamable HTTP MCP Worker wrapper

@@ -13,15 +13,14 @@ enabled = true
 # Then replace the `id` below with the returned namespace ID.
 [[kv_namespaces]]
 binding = "OAUTH_KV"
-id = "REPLACE_WITH_YOUR_OAUTH_KV_NAMESPACE_ID"
+id = "e3704d55b6124ab183b3429c4b1ea67e"
 
 # Non-secret runtime configuration (optional).
 # Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and COOKIE_ENCRYPTION_KEY
 # strictly as encrypted Worker secrets via `npx wrangler secret put <NAME>`.
 [vars]
-# Recommended in production: canonical RFC 9728 resource identifier for your /mcp endpoint.
-# Falls back to <request.origin>/mcp when unset (convenient for local `wrangler dev`).
-# MCP_RESOURCE_URL = "https://gchat-mcp-server.<YOUR_SUBDOMAIN>.workers.dev/mcp"
+# Canonical RFC 9728 resource identifier for the /mcp endpoint.
+MCP_RESOURCE_URL = "https://gchat-mcp-server.mythorneai.workers.dev/mcp"
 #
-# Optional: restrict login to a single Google Workspace domain (e.g., "company.com")
-# ALLOWED_HOSTED_DOMAIN = "company.com"
+# Optional: restrict login to a single Google Workspace domain (e.g., "thorneconsultingco.com")
+# ALLOWED_HOSTED_DOMAIN = "thorneconsultingco.com"
