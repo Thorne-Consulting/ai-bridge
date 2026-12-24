@@ -6,6 +6,11 @@
       "inputs": ["src/**/*.ts", "tsconfig.json", "../../tsconfig.base.json", "package.json"],
       "outputs": []
     },
+    "test": {
+      "dependsOn": ["^typecheck"],
+      "inputs": ["src/**/*.ts", "package.json"],
+      "outputs": []
+    },
     "build": {
       "dependsOn": ["^typecheck"],
       "inputs": ["src/**/*.ts", "wrangler.toml", "tsconfig.json", "../../tsconfig.base.json", "package.json"],
