@@ -19,6 +19,8 @@
  *   - GFM task checkboxes `- [x]` / `- [ ]` -> `- ☑` / `- ☐`
  *   - Missing blank lines before headings, lists, blockquotes, tables, and code fences
  *     (prevents CommonMark from collapsing bullets onto one line!)
+ *   - Exception: no blank line between a heading and the list right below it.
+ *     Google Chat shows that blank line as an empty row.
  */
 
 const FENCE_OPEN_REGEX = /^([ \t]*)(`{3,}|~{3,})/;
@@ -117,6 +119,9 @@ function needsBlankLineBefore(
 ): boolean {
   if (prevKind === null || prevKind === "blank") return false;
   if (currKind === "blank") return false;
+
+  // Google Chat shows a blank line between a heading and its list as an empty row
+  if (prevKind === "heading" && currKind === "list") return false;
 
   // Always separate structural blocks cleanly from preceding prose/other block types
   if (currKind === "heading" || prevKind === "heading") return true;
@@ -224,6 +229,15 @@ export function normalizeGoogleChatMarkdown(input: string): string {
       }
 
       const kind = lineKind(line);
+      // Remove a blank line the author put between a heading and its list (same reason as above)
+      if (
+        kind === "list" &&
+        prevKind === "blank" &&
+        HEADING_REGEX.test(output[output.length - 2] ?? "")
+      ) {
+        output.pop();
+        prevKind = "heading";
+      }
       pushBlankIfNeeded(kind);
       output.push(line);
       prevKind = kind;

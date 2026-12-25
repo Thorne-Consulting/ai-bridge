@@ -55,13 +55,13 @@ const imageAttachmentSchema = z
 export function createGoogleChatServer(env: Env, props: AuthProps): McpServer {
   const server = new McpServer({
     name: "gchat-update",
-    version: "1.3.0",
+    version: "1.3.1",
   });
 
   registerUpdateCheckTool(server, {
     connector: "google-chat",
     pluginName: "gchat-update",
-    serverVersion: "1.3.0",
+    serverVersion: "1.3.1",
   });
 
   server.registerTool(
@@ -175,7 +175,7 @@ export function createGoogleChatServer(env: Env, props: AuthProps): McpServer {
       description:
         "Posts a Markdown-formatted message (with optional multiple image/video attachments and threading) to a Google Chat space as the authenticated Google Workspace user. " +
         "Google Chat MARKUP_SYNTAX_MARKDOWN supports: #/##/### headings, **bold**, *italic*, ~strikethrough~, [links](url), `inline code`, ```code blocks```, > blockquotes, - / 1. lists (nested up to 5 levels), and | tables |. " +
-        "Use `- ` bullets with a blank line before the list (never literal `• ` characters). " +
+        "Use `- ` bullets (never literal `• ` characters), with no blank line between a heading and its list. " +
         "For local images or videos, ALWAYS use `create_upload_urls` + `curl -X PUT --data-binary @<file>` and pass `attachment_tokens` (instant, zero base64). " +
         "Always confirm the target space, message draft, and any attachments with the user before calling this tool.",
       inputSchema: {

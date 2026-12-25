@@ -2,6 +2,11 @@
 
 All notable changes to the `google-chat` connector and `gchat-update` Claude Code plugin.
 
+## [1.3.1] - 2026-12-25
+- Fixed the empty row between an update's heading and its bullets: the Markdown normalizer no longer adds a blank line between a heading and the list below it, and removes one if the draft has it.
+- Added `plugin/SETUP.md`, a first-time setup checklist with install commands, sign-in steps, verification, and org-admin rollout steps.
+- Added a `SessionStart` hook (`plugin/hooks/hooks.json` + `plugin/scripts/first-run.sh`) that shows a short setup reminder once after install.
+
 ## [1.3.0] - 2026-12-25
 - Added `check_updates` MCP tool (backed by GitHub `main` `plugin.json` + `CHANGELOG.md`, cached 15 min) so Claude can detect newer releases and summarize what changed.
 - Embedded the loaded plugin version inside `send_update/SKILL.md` so Claude compares accurately and recommends `/plugin marketplace update ai-bridge` when outdated.

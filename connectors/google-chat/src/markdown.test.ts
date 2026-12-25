@@ -55,10 +55,18 @@ test("clamps headings H4-H6 to H3 and separates headings with blank lines", () =
       "All checks passed.",
       "",
       "### Next Steps",
-      "",
       "- Ship it",
     ].join("\n")
   );
+});
+
+test("keeps a list tight under its heading and removes an authored blank line", () => {
+  const expected = "### ai-bridge — Update\n- **Area:** outcome\n- **Area:** outcome";
+  assert.equal(
+    normalizeGoogleChatMarkdown("### ai-bridge — Update\n\n- **Area:** outcome\n- **Area:** outcome"),
+    expected
+  );
+  assert.equal(normalizeGoogleChatMarkdown(expected), expected);
 });
 
 test("normalizes double-tilde strikethrough, legacy links, and inline images", () => {
