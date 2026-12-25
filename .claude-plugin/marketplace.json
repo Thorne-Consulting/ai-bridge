@@ -9,7 +9,7 @@
       "name": "gchat-update",
       "source": "./connectors/google-chat/plugin",
       "description": "Sign in with Google Workspace and post concise status updates to Google Chat directly from Claude Code.",
-      "version": "1.1.0"
+      "version": "1.2.0"
     }
   ]
 }
