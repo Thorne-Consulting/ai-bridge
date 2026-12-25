@@ -96,9 +96,18 @@ for (const entry of fs.readdirSync("connectors", { withFileTypes: true })) {
   const changelogPath = path.join(connectorDir, "CHANGELOG.md");
   if (fs.existsSync(changelogPath)) {
     const changelog = fs.readFileSync(changelogPath, "utf8");
-    const escaped = manifest.version.replace(/\./g, "\\.");
-    const headerRegex = new RegExp(`^##\\s+\\[?v?${escaped}\\]?(\\s|$)`, "m");
-    if (!headerRegex.test(changelog)) {
+    const hasHeading = changelog.split(/\r?\n/).some((line) => {
+      if (!line.startsWith("## ")) return false;
+      const rest = line.slice(3).trim();
+      return (
+        rest.startsWith(`[${manifest.version}]`) ||
+        rest.startsWith(`${manifest.version} `) ||
+        rest === manifest.version ||
+        rest.startsWith(`v${manifest.version} `) ||
+        rest === `v${manifest.version}`
+      );
+    });
+    if (!hasHeading) {
       fail(`${changelogPath} is missing a "## [${manifest.version}]" section matching plugin.json`);
     }
   }

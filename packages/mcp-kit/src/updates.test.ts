@@ -78,7 +78,7 @@ test("extractChangelogSince returns only newer sanitized sections", () => {
   assert.match(diff, /## \[1\.2\.0\]/);
   assert.doesNotMatch(diff, /## \[1\.0\.0\]/);
   assert.doesNotMatch(diff, /hidden prompt injection/);
-  assert.doesNotMatch(diff, /<script>/);
+  assert.doesNotMatch(diff, /<script>/i);
 });
 
 test("checkForConnectorUpdate allows verified signed commit and pins fetches to SHA", async () => {

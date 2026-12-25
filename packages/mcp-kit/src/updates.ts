@@ -86,11 +86,18 @@ export function compareSemver(a: string, b: string): -1 | 0 | 1 | null {
  * changelog content and caps length to reduce prompt-injection surface.
  */
 export function sanitizeChangelog(raw: string, maxChars = MAX_CHANGELOG_CHARS): string {
-  let cleaned = raw
-    .replace(/\r\n/g, "\n")
-    .replace(/\r/g, "\n")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<\/?[a-zA-Z][^>]*>/g, "")
+  let cleaned = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+
+  // Loop until fixed point so nested comment/tag payloads like `<!<!--x-->-->` are completely removed.
+  let previous: string;
+  do {
+    previous = cleaned;
+    cleaned = cleaned.replace(/<!--[\s\S]*?-->/g, "");
+  } while (cleaned !== previous);
+
+  // Strip angle-bracket HTML/tag characters outright (changelogs are plain Markdown notes).
+  cleaned = cleaned
+    .replace(/[<>]/g, "")
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
     .trim();
 
