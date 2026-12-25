@@ -4,7 +4,13 @@ import {
   type UpstreamTokenResponse,
   type UpstreamUserProfile,
 } from "@ai-bridge/auth-core";
+import {
+  MAX_DIRECT_UPLOAD_BYTES,
+  SPACE_NAME_REGEX,
+  uploadAttachmentStream,
+} from "./client";
 import type { Env } from "./types";
+import { UPLOAD_NONCE_KV_PREFIX, verifyUploadTicket } from "./upload-ticket";
 
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -118,7 +124,7 @@ export function getValidGoogleAccessToken(env: Env, userId: string): Promise<str
   });
 }
 
-export const googleOAuthHandler = createOAuthProxyHandler<Env>({
+const baseOAuthHandler = createOAuthProxyHandler<Env>({
   serviceName: "gchat-mcp-server",
   displayName: "Google Chat MCP",
   providerLabel: "Google Workspace",
@@ -128,7 +134,7 @@ export const googleOAuthHandler = createOAuthProxyHandler<Env>({
   permissionBullets: [
     "View your Google Workspace profile (email and name)",
     "List Google Chat spaces you belong to",
-    "Send messages to Google Chat spaces you confirm",
+    "Send messages and upload images/videos to spaces you confirm",
   ],
   validateConfig(env) {
     if (!env.GOOGLE_CLIENT_ID) return "GOOGLE_CLIENT_ID secret is not configured.";
@@ -168,3 +174,83 @@ export const googleOAuthHandler = createOAuthProxyHandler<Env>({
     ),
   fetchUserProfile: (accessToken) => fetchGoogleUserProfile(accessToken),
 });
+
+async function handleDirectMediaUpload(request: Request, env: Env): Promise<Response> {
+  if (request.method !== "PUT" && request.method !== "POST") {
+    return Response.json({ error: "Method Not Allowed. Use PUT with raw binary body." }, { status: 405 });
+  }
+
+  const url = new URL(request.url);
+  const ticketParam = url.searchParams.get("ticket");
+  if (!ticketParam) {
+    return Response.json({ error: "Missing upload ticket." }, { status: 401 });
+  }
+
+  let ticket;
+  try {
+    ticket = await verifyUploadTicket(env.COOKIE_ENCRYPTION_KEY, ticketParam);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Invalid upload ticket.";
+    return Response.json({ error: message }, { status: 401 });
+  }
+
+  if (!SPACE_NAME_REGEX.test(ticket.spaceName)) {
+    return Response.json({ error: "Invalid space_name in upload ticket." }, { status: 400 });
+  }
+
+  // Single-use nonce enforcement (prevents replay)
+  const nonceKey = `${UPLOAD_NONCE_KV_PREFIX}${ticket.nonce}`;
+  const storedNonce = await env.OAUTH_KV.get(nonceKey);
+  if (!storedNonce) {
+    return Response.json(
+      { error: "Upload ticket was already used or expired. Call create_upload_urls again." },
+      { status: 401 }
+    );
+  }
+  await env.OAUTH_KV.delete(nonceKey);
+
+  if (!request.body) {
+    return Response.json({ error: "Empty upload body." }, { status: 400 });
+  }
+
+  const rawContentLength = request.headers.get("content-length");
+  const contentLength = rawContentLength ? Number(rawContentLength) : undefined;
+  if (contentLength !== undefined && (!Number.isFinite(contentLength) || contentLength <= 0)) {
+    return Response.json({ error: "Invalid Content-Length header." }, { status: 400 });
+  }
+  if (contentLength !== undefined && contentLength > MAX_DIRECT_UPLOAD_BYTES) {
+    return Response.json(
+      { error: "File exceeds Google Chat's 200 MB attachment limit." },
+      { status: 413 }
+    );
+  }
+
+  try {
+    const accessToken = await getValidGoogleAccessToken(env, ticket.userId);
+    const uploaded = await uploadAttachmentStream(accessToken, ticket.spaceName, {
+      filename: ticket.filename,
+      mimeType: ticket.mimeType,
+      stream: request.body,
+      contentLength,
+    });
+
+    return Response.json({
+      filename: uploaded.filename,
+      mimeType: ticket.mimeType,
+      attachmentUploadToken: uploaded.attachmentUploadToken,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Failed to upload media to Google Chat.";
+    return Response.json({ error: message }, { status: 502 });
+  }
+}
+
+export const googleOAuthHandler: ExportedHandler<Env> = {
+  fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname === "/attachments/upload") {
+      return handleDirectMediaUpload(request, env);
+    }
+    return baseOAuthHandler.fetch!(request, env, ctx);
+  },
+};

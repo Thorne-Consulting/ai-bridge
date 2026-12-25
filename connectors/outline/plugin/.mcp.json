@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "outline": {
+      "type": "http",
+      "url": "https://outline-mcp-server.mythorneai.workers.dev/mcp"
+    }
+  }
+}

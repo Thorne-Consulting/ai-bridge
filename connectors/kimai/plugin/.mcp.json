@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "kimai": {
+      "type": "http",
+      "url": "https://kimai-mcp-server.mythorneai.workers.dev/mcp"
+    }
+  }
+}

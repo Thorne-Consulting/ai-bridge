@@ -1,0 +1,21 @@
+name = "gcal-mcp-server"
+main = "src/index.ts"
+compatibility_date = "2025-05-01"
+compatibility_flags = ["global_fetch_strictly_public"]
+
+[observability]
+enabled = true
+
+# Create with: npx wrangler kv namespace create OAUTH_KV
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "REPLACE_WITH_YOUR_OAUTH_KV_NAMESPACE_ID"
+
+[vars]
+# Official Google Calendar remote MCP endpoint (hybrid OAuth proxy target).
+GOOGLE_CALENDAR_MCP_URL = "https://calendarmcp.googleapis.com/mcp/v1"
+# Recommended in production: canonical RFC 9728 URL of your /mcp endpoint.
+# MCP_RESOURCE_URL = "https://gcal-mcp-server.<YOUR_SUBDOMAIN>.workers.dev/mcp"
+#
+# Optional: restrict login to a single Google Workspace domain.
+# ALLOWED_HOSTED_DOMAIN = "mythorneai.com"

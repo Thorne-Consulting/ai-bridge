@@ -10,31 +10,50 @@ import type {
 const GOOGLE_CHAT_API_BASE = "https://chat.googleapis.com/v1";
 const GOOGLE_CHAT_UPLOAD_BASE = "https://chat.googleapis.com/upload/v1";
 
-const SPACE_NAME_REGEX = /^spaces\/[a-zA-Z0-9_-]+$/;
+export const SPACE_NAME_REGEX = /^spaces\/[a-zA-Z0-9_-]+$/;
 const THREAD_NAME_REGEX = /^spaces\/[a-zA-Z0-9_-]+\/threads\/[a-zA-Z0-9_-]+$/;
 
 const MAX_SPACE_PAGES = 20;
 const DEFAULT_SPACE_PAGE_SIZE = 100;
 const MAX_MESSAGE_LENGTH = 32_000;
-const MAX_ATTACHMENTS = 10;
-const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB per image inside Worker memory
+export const MAX_ATTACHMENTS = 10;
+const MAX_BUFFERED_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB for URL/base64 buffered uploads
+export const MAX_DIRECT_UPLOAD_BYTES = 200 * 1024 * 1024; // 200 MB Google Chat API limit (streamed)
 
-const ALLOWED_IMAGE_MIME_TYPES = new Set([
+export const ALLOWED_MEDIA_MIME_TYPES = new Set([
+  // Images
   "image/png",
   "image/jpeg",
   "image/jpg",
   "image/gif",
   "image/webp",
   "image/svg+xml",
+  // Videos
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
+  "video/x-matroska",
+  "video/mpeg",
+  "video/ogg",
 ]);
 
 const EXTENSION_MIME_MAP: Record<string, string> = {
+  // Images
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
   gif: "image/gif",
   webp: "image/webp",
   svg: "image/svg+xml",
+  // Videos
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  mkv: "video/x-matroska",
+  mpeg: "video/mpeg",
+  mpg: "video/mpeg",
+  ogv: "video/ogg",
 };
 
 export class GoogleChatApiError extends Error {
@@ -81,7 +100,7 @@ function parseGoogleChatError(
     case 400:
       return new GoogleChatApiError(
         `Google Chat rejected the ${action} request${target} (400 Bad Request): ${detail}. ` +
-          `Verify that space_name matches "spaces/<ID>", image attachments are valid, and the Markdown text is under ${MAX_MESSAGE_LENGTH} characters.`,
+          `Verify that space_name matches "spaces/<ID>", attachments are supported media types under 200 MB, and Markdown text is under ${MAX_MESSAGE_LENGTH} characters.`,
         status,
         reason
       );
@@ -194,18 +213,22 @@ export async function listSpaces(
   return { spaces, truncated };
 }
 
-function sanitizeFilename(filename: string): string {
+export function sanitizeFilename(filename: string): string {
   const cleaned = filename.replace(/[\\/\r\n"]/g, "_").trim();
-  return cleaned || "image.png";
+  return cleaned || "attachment.png";
 }
 
-function inferMimeType(filename: string, explicit?: string): string {
+export function inferMediaMimeType(filename: string, explicit?: string): string {
   const normalized = explicit?.split(";")[0]?.trim().toLowerCase();
-  if (normalized && ALLOWED_IMAGE_MIME_TYPES.has(normalized)) {
+  if (normalized && ALLOWED_MEDIA_MIME_TYPES.has(normalized)) {
     return normalized === "image/jpg" ? "image/jpeg" : normalized;
   }
   const ext = filename.split(".").pop()?.toLowerCase() ?? "";
-  return EXTENSION_MIME_MAP[ext] ?? "image/png";
+  return EXTENSION_MIME_MAP[ext] ?? "application/octet-stream";
+}
+
+export function isAllowedMediaMimeType(mimeType: string): boolean {
+  return ALLOWED_MEDIA_MIME_TYPES.has(mimeType.toLowerCase());
 }
 
 function isBlockedHostname(hostname: string): boolean {
@@ -219,12 +242,10 @@ function isBlockedHostname(hostname: string): boolean {
     return true;
   }
 
-  // IPv6 loopback / unique-local / link-local
   if (lower === "::1" || lower.startsWith("fc") || lower.startsWith("fd") || lower.startsWith("fe80:")) {
     return true;
   }
 
-  // IPv4 private, loopback, link-local, metadata, unspecified
   const ipv4Match = lower.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (ipv4Match) {
     const a = Number(ipv4Match[1]);
@@ -245,7 +266,7 @@ function isBlockedHostname(hostname: string): boolean {
   return false;
 }
 
-function decodeBase64Image(input: string): { bytes: Uint8Array; dataUriMime?: string } {
+function decodeBase64Media(input: string): { bytes: Uint8Array; dataUriMime?: string } {
   let raw = input.trim();
   let dataUriMime: string | undefined;
 
@@ -260,15 +281,15 @@ function decodeBase64Image(input: string): { bytes: Uint8Array; dataUriMime?: st
   try {
     binary = atob(cleaned);
   } catch {
-    throw new GoogleChatApiError("Invalid base64 image payload.", 400);
+    throw new GoogleChatApiError("Invalid base64 media payload.", 400);
   }
 
   if (binary.length === 0) {
-    throw new GoogleChatApiError("Image attachment payload is empty.", 400);
+    throw new GoogleChatApiError("Media attachment payload is empty.", 400);
   }
-  if (binary.length > MAX_IMAGE_BYTES) {
+  if (binary.length > MAX_BUFFERED_IMAGE_BYTES) {
     throw new GoogleChatApiError(
-      `Image attachment exceeds ${MAX_IMAGE_BYTES / (1024 * 1024)} MB limit.`,
+      `Base64 attachment exceeds ${MAX_BUFFERED_IMAGE_BYTES / (1024 * 1024)} MB limit. Use create_upload_urls for streaming uploads up to 200 MB.`,
       400
     );
   }
@@ -280,108 +301,19 @@ function decodeBase64Image(input: string): { bytes: Uint8Array; dataUriMime?: st
   return { bytes, dataUriMime };
 }
 
-async function resolveImageBytes(
-  image: ImageAttachmentInput
-): Promise<{ filename: string; mimeType: string; bytes: Uint8Array }> {
-  const filename = sanitizeFilename(image.filename);
-
-  if (image.base64 && image.url) {
-    throw new GoogleChatApiError(
-      `Image "${filename}" must specify either base64 or url, not both.`,
-      400
-    );
-  }
-
-  if (image.base64) {
-    const { bytes, dataUriMime } = decodeBase64Image(image.base64);
-    const mimeType = inferMimeType(filename, image.mimeType ?? dataUriMime);
-    return { filename, mimeType, bytes };
-  }
-
-  if (image.url) {
-    let parsed: URL;
-    try {
-      parsed = new URL(image.url);
-    } catch {
-      throw new GoogleChatApiError(`Invalid image URL for "${filename}".`, 400);
-    }
-
-    if (parsed.protocol !== "https:") {
-      throw new GoogleChatApiError(
-        `Image URL for "${filename}" must use https://.`,
-        400
-      );
-    }
-
-    if (isBlockedHostname(parsed.hostname)) {
-      throw new GoogleChatApiError(
-        `Image URL host "${parsed.hostname}" is not allowed (private, loopback, or metadata addresses are blocked).`,
-        400
-      );
-    }
-
-    const res = await fetch(parsed.toString(), {
-      method: "GET",
-      redirect: "manual",
-    });
-
-    if (res.status >= 300 && res.status < 400) {
-      throw new GoogleChatApiError(
-        `Image URL for "${filename}" redirected; pass the final direct HTTPS image URL or base64 data instead.`,
-        400
-      );
-    }
-
-    if (!res.ok) {
-      throw new GoogleChatApiError(
-        `Failed to fetch image "${filename}" from URL (HTTP ${res.status}).`,
-        400
-      );
-    }
-
-    const contentLength = Number(res.headers.get("content-length") ?? "0");
-    if (contentLength > MAX_IMAGE_BYTES) {
-      throw new GoogleChatApiError(
-        `Image "${filename}" exceeds ${MAX_IMAGE_BYTES / (1024 * 1024)} MB limit.`,
-        400
-      );
-    }
-
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES) {
-      throw new GoogleChatApiError(
-        `Image "${filename}" must be between 1 byte and ${MAX_IMAGE_BYTES / (1024 * 1024)} MB.`,
-        400
-      );
-    }
-
-    const headerMime = res.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
-    const mimeType = inferMimeType(filename, image.mimeType ?? headerMime);
-    if (!ALLOWED_IMAGE_MIME_TYPES.has(mimeType)) {
-      throw new GoogleChatApiError(
-        `Unsupported MIME type "${mimeType}" for "${filename}". Supported: png, jpeg, gif, webp, svg.`,
-        400
-      );
-    }
-
-    return { filename, mimeType, bytes };
-  }
-
-  throw new GoogleChatApiError(
-    `Image "${filename}" must include either base64 or url.`,
-    400
+function buildMultipartFraming(filename: string, mimeType: string) {
+  const boundary = `gchat_upload_${crypto.randomUUID().replace(/-/g, "")}`;
+  const encoder = new TextEncoder();
+  const metadataJson = JSON.stringify({ filename });
+  const prefix = encoder.encode(
+    `--${boundary}\r\n` +
+      `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+      `${metadataJson}\r\n` +
+      `--${boundary}\r\n` +
+      `Content-Type: ${mimeType}\r\n\r\n`
   );
-}
-
-function concatUint8Arrays(chunks: Uint8Array[]): Uint8Array {
-  const total = chunks.reduce((sum, c) => sum + c.byteLength, 0);
-  const result = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    result.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return result;
+  const suffix = encoder.encode(`\r\n--${boundary}--\r\n`);
+  return { boundary, prefix, suffix };
 }
 
 interface RawUploadAttachmentResponse {
@@ -391,40 +323,93 @@ interface RawUploadAttachmentResponse {
 }
 
 /**
- * Uploads an image attachment to Google Chat via `media.upload` (multipart/related).
- * Note: Google Chat requires user authentication for `attachments:upload`.
+ * Streams an image or video directly into Google Chat `attachments:upload`
+ * without buffering the full file in Cloudflare Worker RAM (supports up to 200 MB).
  */
-export async function uploadAttachment(
+export async function uploadAttachmentStream(
   accessToken: string,
   spaceName: string,
-  image: ImageAttachmentInput
+  params: {
+    filename: string;
+    mimeType: string;
+    stream: ReadableStream<Uint8Array>;
+    contentLength?: number;
+  }
 ): Promise<UploadedAttachment> {
-  const { filename, mimeType, bytes } = await resolveImageBytes(image);
-  const boundary = `gchat_upload_${crypto.randomUUID().replace(/-/g, "")}`;
-  const encoder = new TextEncoder();
+  const filename = sanitizeFilename(params.filename);
+  const mimeType = inferMediaMimeType(filename, params.mimeType);
+  if (!isAllowedMediaMimeType(mimeType)) {
+    throw new GoogleChatApiError(
+      `Unsupported MIME type "${params.mimeType}" for "${filename}". Supported images: png, jpeg, gif, webp, svg. Supported videos: mp4, mov, webm, mkv, mpeg, ogg.`,
+      400
+    );
+  }
 
-  const metadataJson = JSON.stringify({ filename });
-  const body = concatUint8Arrays([
-    encoder.encode(
-      `--${boundary}\r\n` +
-        `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-        `${metadataJson}\r\n` +
-        `--${boundary}\r\n` +
-        `Content-Type: ${mimeType}\r\n\r\n`
-    ),
-    bytes,
-    encoder.encode(`\r\n--${boundary}--\r\n`),
-  ]);
+  const { boundary, prefix, suffix } = buildMultipartFraming(filename, mimeType);
+  const hasKnownLength =
+    typeof params.contentLength === "number" &&
+    Number.isFinite(params.contentLength) &&
+    params.contentLength > 0;
+
+  let body: ReadableStream<Uint8Array>;
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    "Content-Type": `multipart/related; boundary=${boundary}`,
+    Accept: "application/json",
+  };
+
+  if (hasKnownLength) {
+    const totalLength = prefix.byteLength + params.contentLength! + suffix.byteLength;
+    headers["Content-Length"] = String(totalLength);
+    const fixed = new FixedLengthStream(totalLength);
+    const writer = fixed.writable.getWriter();
+
+    void (async () => {
+      try {
+        await writer.write(prefix);
+        const reader = params.stream.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value && value.byteLength > 0) {
+            await writer.write(value);
+          }
+        }
+        await writer.write(suffix);
+        await writer.close();
+      } catch (err) {
+        await writer.abort(err).catch(() => {});
+      }
+    })();
+
+    body = fixed.readable;
+  } else {
+    body = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        controller.enqueue(prefix);
+        const reader = params.stream.getReader();
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value && value.byteLength > 0) {
+              controller.enqueue(value);
+            }
+          }
+          controller.enqueue(suffix);
+          controller.close();
+        } catch (err) {
+          controller.error(err);
+        }
+      },
+    });
+  }
 
   const response = await fetch(
     `${GOOGLE_CHAT_UPLOAD_BASE}/${spaceName}/attachments:upload?uploadType=multipart`,
     {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": `multipart/related; boundary=${boundary}`,
-        Accept: "application/json",
-      },
+      headers,
       body,
     }
   );
@@ -451,6 +436,109 @@ export async function uploadAttachment(
     filename,
     attachmentUploadToken: token,
   };
+}
+
+/**
+ * Uploads an image or video from a public HTTPS URL (streamed) or legacy base64 string.
+ */
+export async function uploadAttachment(
+  accessToken: string,
+  spaceName: string,
+  image: ImageAttachmentInput
+): Promise<UploadedAttachment> {
+  const filename = sanitizeFilename(image.filename);
+
+  if (image.base64 && image.url) {
+    throw new GoogleChatApiError(
+      `Attachment "${filename}" must specify either base64 or url, not both.`,
+      400
+    );
+  }
+
+  if (image.base64) {
+    const { bytes, dataUriMime } = decodeBase64Media(image.base64);
+    const mimeType = inferMediaMimeType(filename, image.mimeType ?? dataUriMime);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes);
+        controller.close();
+      },
+    });
+    return uploadAttachmentStream(accessToken, spaceName, {
+      filename,
+      mimeType,
+      stream,
+      contentLength: bytes.byteLength,
+    });
+  }
+
+  if (image.url) {
+    let parsed: URL;
+    try {
+      parsed = new URL(image.url);
+    } catch {
+      throw new GoogleChatApiError(`Invalid media URL for "${filename}".`, 400);
+    }
+
+    if (parsed.protocol !== "https:") {
+      throw new GoogleChatApiError(`Media URL for "${filename}" must use https://.`, 400);
+    }
+
+    if (isBlockedHostname(parsed.hostname)) {
+      throw new GoogleChatApiError(
+        `Media URL host "${parsed.hostname}" is not allowed (private, loopback, or metadata addresses are blocked).`,
+        400
+      );
+    }
+
+    const res = await fetch(parsed.toString(), {
+      method: "GET",
+      redirect: "manual",
+    });
+
+    if (res.status >= 300 && res.status < 400) {
+      throw new GoogleChatApiError(
+        `Media URL for "${filename}" redirected; pass the final direct HTTPS URL or use create_upload_urls.`,
+        400
+      );
+    }
+
+    if (!res.ok || !res.body) {
+      throw new GoogleChatApiError(
+        `Failed to fetch media "${filename}" from URL (HTTP ${res.status}).`,
+        400
+      );
+    }
+
+    const contentLengthHeader = Number(res.headers.get("content-length") ?? "0");
+    if (contentLengthHeader > MAX_DIRECT_UPLOAD_BYTES) {
+      throw new GoogleChatApiError(
+        `Media "${filename}" exceeds Google Chat's 200 MB limit.`,
+        400
+      );
+    }
+
+    const headerMime = res.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+    const mimeType = inferMediaMimeType(filename, image.mimeType ?? headerMime);
+    if (!isAllowedMediaMimeType(mimeType)) {
+      throw new GoogleChatApiError(
+        `Unsupported MIME type "${mimeType}" for "${filename}".`,
+        400
+      );
+    }
+
+    return uploadAttachmentStream(accessToken, spaceName, {
+      filename,
+      mimeType,
+      stream: res.body,
+      contentLength: contentLengthHeader > 0 ? contentLengthHeader : undefined,
+    });
+  }
+
+  throw new GoogleChatApiError(
+    `Attachment "${filename}" must include either base64 or url.`,
+    400
+  );
 }
 
 interface RawCreateMessageResponse {
@@ -496,30 +584,33 @@ export async function sendMessage(
     );
   }
 
+  const preUploaded = options?.attachmentTokens ?? [];
   const images = options?.images ?? [];
-  if (images.length > MAX_ATTACHMENTS) {
+  const totalAttachments = preUploaded.length + images.length;
+  if (totalAttachments > MAX_ATTACHMENTS) {
     throw new GoogleChatApiError(
-      `Too many attachments (${images.length}). Maximum is ${MAX_ATTACHMENTS} images per message.`,
+      `Too many attachments (${totalAttachments}). Maximum is ${MAX_ATTACHMENTS} files per message.`,
       400
     );
   }
 
-  // Upload all image attachments in parallel before creating the message
-  const uploaded: UploadedAttachment[] =
+  const uploadedFromImages: UploadedAttachment[] =
     images.length > 0
       ? await Promise.all(
           images.map((image) => uploadAttachment(accessToken, trimmedSpace, image))
         )
       : [];
 
+  const allAttachments = [...preUploaded, ...uploadedFromImages];
+
   const payload: Record<string, unknown> = {
     text: finalText,
     markupSyntax: "MARKUP_SYNTAX_MARKDOWN",
   };
 
-  if (uploaded.length > 0) {
-    payload.attachment = uploaded.map((item) => ({
-      contentName: item.filename,
+  if (allAttachments.length > 0) {
+    payload.attachment = allAttachments.map((item) => ({
+      contentName: sanitizeFilename(item.filename),
       attachmentDataRef: {
         attachmentUploadToken: item.attachmentUploadToken,
       },
@@ -554,7 +645,7 @@ export async function sendMessage(
     messageId: data.name ?? "",
     spaceName: data.space?.name ?? trimmedSpace,
     createTime: data.createTime ?? new Date().toISOString(),
-    attachmentCount: uploaded.length,
+    attachmentCount: allAttachments.length,
     text: finalText,
     ...(data.thread?.name ? { threadName: data.thread.name } : {}),
   };
