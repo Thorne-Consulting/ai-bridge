@@ -3,6 +3,18 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { WorkerEntrypoint } from "cloudflare:workers";
 
+export {
+  checkForConnectorUpdate,
+  clearUpdateCheckCache,
+  compareSemver,
+  extractChangelogSince,
+  isStrictSemver,
+  registerUpdateCheckTool,
+  sanitizeChangelog,
+  type UpdateCheckConfig,
+  type UpdateCheckResult,
+} from "./updates";
+
 export interface McpWorkerEnv {
   OAUTH_KV: KVNamespace;
   /** Canonical RFC 9728 HTTPS URL of the /mcp endpoint (recommended in production). */

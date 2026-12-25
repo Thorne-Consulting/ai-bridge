@@ -1,5 +1,5 @@
 import type { AuthProps } from "@ai-bridge/auth-core";
-import { formatMcpError, formatMcpJson } from "@ai-bridge/mcp-kit";
+import { formatMcpError, formatMcpJson, registerUpdateCheckTool } from "@ai-bridge/mcp-kit";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getValidGoogleAccessToken } from "./auth";
@@ -55,7 +55,13 @@ const imageAttachmentSchema = z
 export function createGoogleChatServer(env: Env, props: AuthProps): McpServer {
   const server = new McpServer({
     name: "gchat-update",
-    version: "1.2.0",
+    version: "1.3.0",
+  });
+
+  registerUpdateCheckTool(server, {
+    connector: "google-chat",
+    pluginName: "gchat-update",
+    serverVersion: "1.3.0",
   });
 
   server.registerTool(

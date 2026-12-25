@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to the `google-chat` connector and `gchat-update` Claude Code plugin.
+
+## [1.3.0] - 2026-12-25
+- Added `check_updates` MCP tool (backed by GitHub `main` `plugin.json` + `CHANGELOG.md`, cached 15 min) so Claude can detect newer releases and summarize what changed.
+- Embedded the loaded plugin version inside `send_update/SKILL.md` so Claude compares accurately and recommends `/plugin marketplace update ai-bridge` when outdated.
+
+## [1.2.0] - 2026-12-25
+- Defaulted `send_update` to the **`Product Updates | Engineering`** Google Chat space.
+- Added fast streaming media uploads (`create_upload_urls` + `PUT /attachments/upload` + `plugin/scripts/upload.sh`) supporting images and videos up to **200 MB** with zero base64 tokens.
+- Added ADR 0001 documenting direct streaming media uploads.
+- Tightened drafting, grounding, and error-recovery guidelines in `send_update`.
+
+## [1.1.0] - 2026-12-24
+- Added full Google Chat `MARKUP_SYNTAX_MARKDOWN` normalizer (`src/markdown.ts` + unit tests).
+- Added multi-image attachment support and `thread_name` reply threading.
+- Improved `404: Google Chat app not found` diagnostics.
+
+## [1.0.0] - 2026-12-21
+- Initial release with Cloudflare Workers OAuth 2.1 proxy, Google Workspace OAuth, AES-256-GCM encrypted token refresh in `OAUTH_KV`, `list_spaces`, and `send_message`.
