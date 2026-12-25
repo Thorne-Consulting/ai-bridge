@@ -29,6 +29,9 @@ jobs:
       - name: Typecheck (Turborepo)
         run: npm run typecheck
 
+      - name: Run unit tests (Turborepo)
+        run: npm test
+
       - name: Dry-run bundle connectors (Turborepo)
         run: npm run build
 

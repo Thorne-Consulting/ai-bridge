@@ -14,9 +14,31 @@ export interface ChatSpace {
   spaceType: string;
 }
 
+export interface ImageAttachmentInput {
+  filename: string;
+  mimeType?: string;
+  /** Base64-encoded image bytes (raw base64 or data: URI). */
+  base64?: string;
+  /** Public HTTPS URL to fetch image bytes from (private/metadata IPs blocked). */
+  url?: string;
+}
+
+export interface UploadedAttachment {
+  filename: string;
+  attachmentUploadToken: string;
+}
+
+export interface SendMessageOptions {
+  images?: ImageAttachmentInput[];
+  threadName?: string;
+  formatMarkdown?: boolean;
+}
+
 export interface SentMessage {
   messageId: string;
   spaceName: string;
   createTime: string;
   threadName?: string;
+  attachmentCount: number;
+  text: string;
 }

@@ -11,6 +11,7 @@
   ],
   "scripts": {
     "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
     "build": "turbo run build",
     "validate:plugins": "node -e 'const fs = require(\"fs\"); const paths = [\".claude-plugin/marketplace.json\", \"connectors/google-chat/plugin/.claude-plugin/plugin.json\", \"connectors/google-chat/plugin/.mcp.json\"]; for (const p of paths) { JSON.parse(fs.readFileSync(p, \"utf8\")); console.log(\"VALID JSON:\", p); }'"
   },
