@@ -1,0 +1,5 @@
+# Copy to `.dev.vars` for local `wrangler dev` testing only.
+GITHUB_CLIENT_ID=your-github-oauth-client-id
+GITHUB_CLIENT_SECRET=your-github-oauth-client-secret
+# Generate with: openssl rand -hex 32
+COOKIE_ENCRYPTION_KEY=replace-with-64-hex-characters

@@ -21,6 +21,10 @@ on:
         options:
           - all
           - google-chat
+          - kimai
+          - outline
+          - github
+          - google-calendar
 
 permissions:
   contents: read
@@ -47,7 +51,7 @@ jobs:
           AFTER_SHA: ${{ github.sha }}
         run: |
           # Add new Worker connector folder names here (and in workflow_dispatch options above).
-          ALL_CONNECTORS='["google-chat"]'
+          ALL_CONNECTORS='["google-chat","kimai","outline","github","google-calendar"]'
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             if [ "$INPUT_CONNECTOR" = "all" ]; then
@@ -109,7 +113,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify Cloudflare credentials & KV config
+      - name: Check whether connector is provisioned
+        id: check
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -126,11 +131,14 @@ jobs:
           fi
           WRANGLER_TOML="connectors/${CONNECTOR}/wrangler.toml"
           if grep -q "REPLACE_WITH_YOUR_OAUTH_KV_NAMESPACE_ID" "$WRANGLER_TOML"; then
-            echo "::error::$WRANGLER_TOML still contains placeholder OAUTH_KV id. Create the KV namespace with 'npx wrangler kv namespace create OAUTH_KV' and commit the real id."
-            exit 1
+            echo "::notice::Skipping ${CONNECTOR} deploy — OAUTH_KV namespace ID is still a placeholder in ${WRANGLER_TOML}."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Deploy ${{ matrix.connector }} to Cloudflare Workers
+        if: steps.check.outputs.ready == 'true'
         working-directory: connectors/${{ matrix.connector }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -138,6 +146,7 @@ jobs:
         run: npx wrangler deploy
 
       - name: Health check (when MCP_RESOURCE_URL is configured)
+        if: steps.check.outputs.ready == 'true'
         env:
           CONNECTOR: ${{ matrix.connector }}
         shell: bash

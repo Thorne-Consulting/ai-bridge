@@ -1,0 +1,5 @@
+{
+  "name": "gcal-bridge",
+  "version": "1.0.0",
+  "description": "Access Google Calendar (events, availability, RSVPs) via Google's official Calendar MCP API through our zero-secret OAuth proxy."
+}

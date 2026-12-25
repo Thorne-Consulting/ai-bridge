@@ -1,0 +1,19 @@
+name = "github-mcp-server"
+main = "src/index.ts"
+compatibility_date = "2025-05-01"
+compatibility_flags = ["global_fetch_strictly_public"]
+
+[observability]
+enabled = true
+
+# Create with: npx wrangler kv namespace create OAUTH_KV
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "REPLACE_WITH_YOUR_OAUTH_KV_NAMESPACE_ID"
+
+[vars]
+# Recommended in production: canonical RFC 9728 URL of your /mcp endpoint.
+# MCP_RESOURCE_URL = "https://github-mcp-server.<YOUR_SUBDOMAIN>.workers.dev/mcp"
+#
+# Optional: restrict sign-in to members of a single GitHub organization.
+# ALLOWED_GITHUB_ORG = "Thorne-Consulting"

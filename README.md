@@ -25,10 +25,11 @@ ai-bridge/
 
 | Connector | Auth Adapter | Status |
 | --- | --- | --- |
-| [`google-chat`](./connectors/google-chat/) | `OAuthProxyAdapter` (Google Workspace OAuth 2.0) | Ready |
-| `kimai` | `TokenLinkAdapter` (Kimai 2 Bearer API token) | Planned |
-| `outline` | `OAuthProxyAdapter` or `TokenLinkAdapter` | Planned |
-| `github` | `OAuthProxyAdapter` (GitHub App OAuth) | Planned |
+| [`google-chat`](./connectors/google-chat/) | `OAuthProxyAdapter` (Google Workspace OAuth 2.0) | Live (auto-deploys via CD) |
+| [`kimai`](./connectors/kimai/) | `TokenLinkAdapter` (Kimai 2 Bearer API token) | Ready to deploy |
+| [`outline`](./connectors/outline/) | `TokenLinkAdapter` (Outline API token) | Ready to deploy |
+| [`github`](./connectors/github/) | `OAuthProxyAdapter` (GitHub OAuth / GitHub App) | Ready to deploy |
+| [`google-calendar`](./connectors/google-calendar/) | `OAuthProxyAdapter` + `createMcpProxyWorker` (`calendarmcp.googleapis.com/mcp/v1`) | Ready to deploy |
 
 ## Quick Commands
 

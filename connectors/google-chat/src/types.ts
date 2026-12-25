@@ -17,9 +17,9 @@ export interface ChatSpace {
 export interface ImageAttachmentInput {
   filename: string;
   mimeType?: string;
-  /** Base64-encoded image bytes (raw base64 or data: URI). */
+  /** Base64-encoded image bytes (raw base64 or data: URI). Legacy fallback; prefer create_upload_urls. */
   base64?: string;
-  /** Public HTTPS URL to fetch image bytes from (private/metadata IPs blocked). */
+  /** Public HTTPS URL to fetch media bytes from (private/metadata IPs blocked). */
   url?: string;
 }
 
@@ -29,6 +29,9 @@ export interface UploadedAttachment {
 }
 
 export interface SendMessageOptions {
+  /** Pre-uploaded attachment tokens from PUT /attachments/upload (fastest path for images & videos). */
+  attachmentTokens?: UploadedAttachment[];
+  /** Optional HTTPS URLs or legacy base64 images to upload during send_message. */
   images?: ImageAttachmentInput[];
   threadName?: string;
   formatMarkdown?: boolean;

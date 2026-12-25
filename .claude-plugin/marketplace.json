@@ -8,8 +8,32 @@
     {
       "name": "gchat-update",
       "source": "./connectors/google-chat/plugin",
-      "description": "Sign in with Google Workspace and post concise status updates to Google Chat directly from Claude Code.",
+      "description": "Sign in with Google Workspace and post cleanly formatted Markdown status updates (with optional images) to Google Chat.",
       "version": "1.2.0"
+    },
+    {
+      "name": "kimai-time",
+      "source": "./connectors/kimai/plugin",
+      "description": "Track time, start/stop timers, and log completed work entries to self-hosted Kimai 2 from Claude Code.",
+      "version": "1.0.0"
+    },
+    {
+      "name": "outline-docs",
+      "source": "./connectors/outline/plugin",
+      "description": "Search, read, create, and update documentation in Outline wiki directly from Claude Code.",
+      "version": "1.0.0"
+    },
+    {
+      "name": "github-bridge",
+      "source": "./connectors/github/plugin",
+      "description": "Inspect repositories, PRs, issues, and code across GitHub with zero-secret OAuth from Claude Code.",
+      "version": "1.0.0"
+    },
+    {
+      "name": "gcal-bridge",
+      "source": "./connectors/google-calendar/plugin",
+      "description": "Access Google Calendar (events, availability, RSVPs) via Google's official Calendar MCP API through our zero-secret OAuth proxy.",
+      "version": "1.0.0"
     }
   ]
 }

@@ -38,6 +38,54 @@ export interface CreateMcpWorkerOptions<Env extends McpWorkerEnv, Props extends 
   apiRoute?: string;
 }
 
+function wrapWithOAuthProvider<Env extends McpWorkerEnv>(options: {
+  apiRoute: string;
+  resourceName: string;
+  scopesSupported: readonly string[];
+  defaultHandler: ExportedHandler<Env>;
+  apiHandler: new (ctx: ExecutionContext, env: Env) => WorkerEntrypoint<Env, any> & {
+    fetch: (request: Request) => Response | Promise<Response>;
+  };
+}): ExportedHandler<Env> {
+  let cachedResourceUrl: string | null = null;
+  let cachedProvider: OAuthProvider<Env> | null = null;
+
+  function getProvider(request: Request, env: Env): OAuthProvider<Env> {
+    const configured = env.MCP_RESOURCE_URL?.trim();
+    const resourceUrl = configured || `${new URL(request.url).origin}${options.apiRoute}`;
+
+    if (cachedProvider && cachedResourceUrl === resourceUrl) {
+      return cachedProvider;
+    }
+
+    const issuerUrl = new URL(resourceUrl).origin;
+    cachedResourceUrl = resourceUrl;
+    cachedProvider = new OAuthProvider<Env>({
+      apiRoute: options.apiRoute,
+      apiHandler: options.apiHandler,
+      defaultHandler: options.defaultHandler,
+      authorizeEndpoint: "/authorize",
+      tokenEndpoint: "/token",
+      clientRegistrationEndpoint: "/register",
+      scopesSupported: [...options.scopesSupported],
+      requiredScopes: [...options.scopesSupported],
+      resourceMetadata: {
+        resource: resourceUrl,
+        resource_name: options.resourceName,
+        authorization_servers: [issuerUrl],
+      },
+    });
+
+    return cachedProvider;
+  }
+
+  return {
+    fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+      return getProvider(request, env).fetch(request, env, ctx);
+    },
+  };
+}
+
 /**
  * Builds a complete Cloudflare Worker export combining:
  * - `@cloudflare/workers-oauth-provider` (OAuth 2.1 + RFC 9728 metadata)
@@ -76,41 +124,126 @@ export function createMcpWorker<Env extends McpWorkerEnv, Props extends object>(
     }
   }
 
-  let cachedResourceUrl: string | null = null;
-  let cachedProvider: OAuthProvider<Env> | null = null;
+  return wrapWithOAuthProvider({
+    apiRoute,
+    resourceName: options.resourceName,
+    scopesSupported: options.scopesSupported,
+    defaultHandler: options.defaultHandler,
+    apiHandler: ConnectorMcpHandler,
+  });
+}
 
-  function getProvider(request: Request, env: Env): OAuthProvider<Env> {
-    const configured = env.MCP_RESOURCE_URL?.trim();
-    const resourceUrl = configured || `${new URL(request.url).origin}${apiRoute}`;
+export interface CreateMcpProxyWorkerOptions<Env extends McpWorkerEnv, Props extends object> {
+  resourceName: string;
+  scopesSupported: readonly string[];
+  defaultHandler: ExportedHandler<Env>;
+  /** Full upstream MCP Streamable HTTP endpoint, e.g. https://calendarmcp.googleapis.com/mcp/v1 */
+  upstreamUrl: string | ((env: Env) => string);
+  /** Returns a fresh upstream Bearer token for the authenticated MCP user. */
+  getAccessToken: (env: Env, props: Props) => Promise<string>;
+  /** Optional extra headers to attach to upstream requests. */
+  extraHeaders?: (env: Env, props: Props) => Record<string, string>;
+  apiRoute?: string;
+}
 
-    if (cachedProvider && cachedResourceUrl === resourceUrl) {
-      return cachedProvider;
+const PROXY_REQUEST_HEADERS = [
+  "accept",
+  "content-type",
+  "mcp-session-id",
+  "mcp-protocol-version",
+  "last-event-id",
+] as const;
+
+const PROXY_RESPONSE_HEADERS = [
+  "content-type",
+  "mcp-session-id",
+  "mcp-protocol-version",
+  "cache-control",
+] as const;
+
+/**
+ * Hybrid OAuth-proxying MCP Worker:
+ * - Cloudflare Worker owns OAuth 2.1 + DCR + PKCE + encrypted token refresh
+ *   (zero client secrets on developer machines)
+ * - Forwards Streamable HTTP MCP traffic directly to an official upstream MCP server
+ *   (e.g., Google's `calendarmcp.googleapis.com/mcp/v1` or `chatmcp.googleapis.com/mcp/v1`)
+ */
+export function createMcpProxyWorker<Env extends McpWorkerEnv, Props extends object>(
+  options: CreateMcpProxyWorkerOptions<Env, Props>
+): ExportedHandler<Env> {
+  const apiRoute = options.apiRoute ?? "/mcp";
+
+  class ConnectorMcpProxyHandler extends WorkerEntrypoint<Env, Props> {
+    override async fetch(request: Request): Promise<Response> {
+      const url = new URL(request.url);
+      if (url.pathname !== apiRoute) {
+        return new Response("Not Found", { status: 404 });
+      }
+
+      if (!["POST", "GET", "DELETE"].includes(request.method)) {
+        return new Response("Method Not Allowed", { status: 405 });
+      }
+
+      let accessToken: string;
+      try {
+        accessToken = await options.getAccessToken(this.env, this.ctx.props);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Authentication required.";
+        return Response.json(
+          {
+            jsonrpc: "2.0",
+            error: { code: -32001, message },
+            id: null,
+          },
+          { status: 401 }
+        );
+      }
+
+      const targetBase =
+        typeof options.upstreamUrl === "function"
+          ? options.upstreamUrl(this.env)
+          : options.upstreamUrl;
+
+      const forwardHeaders = new Headers();
+      for (const name of PROXY_REQUEST_HEADERS) {
+        const val = request.headers.get(name);
+        if (val) forwardHeaders.set(name, val);
+      }
+      forwardHeaders.set("Authorization", `Bearer ${accessToken}`);
+      if (options.extraHeaders) {
+        for (const [k, v] of Object.entries(options.extraHeaders(this.env, this.ctx.props))) {
+          forwardHeaders.set(k, v);
+        }
+      }
+
+      const body =
+        request.method === "POST" ? await request.arrayBuffer() : undefined;
+
+      const upstreamResponse = await fetch(targetBase, {
+        method: request.method,
+        headers: forwardHeaders,
+        body,
+      });
+
+      const responseHeaders = new Headers();
+      for (const name of PROXY_RESPONSE_HEADERS) {
+        const val = upstreamResponse.headers.get(name);
+        if (val) responseHeaders.set(name, val);
+      }
+
+      return new Response(upstreamResponse.body, {
+        status: upstreamResponse.status,
+        statusText: upstreamResponse.statusText,
+        headers: responseHeaders,
+      });
     }
-
-    const issuerUrl = new URL(resourceUrl).origin;
-    cachedResourceUrl = resourceUrl;
-    cachedProvider = new OAuthProvider<Env>({
-      apiRoute,
-      apiHandler: ConnectorMcpHandler,
-      defaultHandler: options.defaultHandler,
-      authorizeEndpoint: "/authorize",
-      tokenEndpoint: "/token",
-      clientRegistrationEndpoint: "/register",
-      scopesSupported: [...options.scopesSupported],
-      requiredScopes: [...options.scopesSupported],
-      resourceMetadata: {
-        resource: resourceUrl,
-        resource_name: options.resourceName,
-        authorization_servers: [issuerUrl],
-      },
-    });
-
-    return cachedProvider;
   }
 
-  return {
-    fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-      return getProvider(request, env).fetch(request, env, ctx);
-    },
-  };
+  return wrapWithOAuthProvider({
+    apiRoute,
+    resourceName: options.resourceName,
+    scopesSupported: options.scopesSupported,
+    defaultHandler: options.defaultHandler,
+    apiHandler: ConnectorMcpProxyHandler,
+  });
 }

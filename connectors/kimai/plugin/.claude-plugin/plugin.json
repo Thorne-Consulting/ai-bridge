@@ -1,0 +1,5 @@
+{
+  "name": "kimai-time",
+  "version": "1.0.0",
+  "description": "Track time, start/stop timers, and log completed work entries to self-hosted Kimai 2 from Claude Code."
+}
