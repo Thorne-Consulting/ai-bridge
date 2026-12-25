@@ -13,7 +13,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "build": "turbo run build",
-    "validate:plugins": "node -e 'const fs = require(\"fs\"); const path = require(\"path\"); const files = [\".claude-plugin/marketplace.json\"]; for (const dir of fs.readdirSync(\"connectors\", { withFileTypes: true })) { if (!dir.isDirectory()) continue; for (const rel of [\"plugin/.claude-plugin/plugin.json\", \"plugin/.mcp.json\"]) { const p = path.join(\"connectors\", dir.name, rel); if (fs.existsSync(p)) files.push(p); } } for (const f of files) { JSON.parse(fs.readFileSync(f, \"utf8\")); console.log(\"VALID JSON:\", f); }'"
+    "validate:plugins": "node scripts/validate-plugins.mjs"
   },
   "devDependencies": {
     "turbo": "2.11.17"

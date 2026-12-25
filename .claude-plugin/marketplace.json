@@ -9,7 +9,7 @@
       "name": "gchat-update",
       "source": "./connectors/google-chat/plugin",
       "description": "Sign in with Google Workspace and post cleanly formatted Markdown status updates (with optional images) to Google Chat.",
-      "version": "1.2.0"
+      "version": "1.3.0"
     },
     {
       "name": "kimai-time",

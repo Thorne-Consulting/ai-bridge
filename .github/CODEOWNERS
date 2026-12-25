@@ -1,0 +1,6 @@
+# Protect security-critical paths, CI/CD pipelines, and executable plugin scripts.
+/.github/workflows/ @boharasirshak
+/packages/auth-core/ @boharasirshak
+/packages/mcp-kit/ @boharasirshak
+/scripts/ @boharasirshak
+/connectors/*/plugin/scripts/ @boharasirshak
