@@ -55,13 +55,13 @@ const imageAttachmentSchema = z
 export function createGoogleChatServer(env: Env, props: AuthProps): McpServer {
   const server = new McpServer({
     name: "gchat-update",
-    version: "1.3.1",
+    version: "1.3.2",
   });
 
   registerUpdateCheckTool(server, {
     connector: "google-chat",
     pluginName: "gchat-update",
-    serverVersion: "1.3.1",
+    serverVersion: "1.3.2",
   });
 
   server.registerTool(
