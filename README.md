@@ -57,3 +57,5 @@ npm run validate:plugins
 ```
 
 Then install `gchat-update`, run `/mcp`, select **gchat**, and click **Authenticate**.
+
+Full first-time checklist (install, sign-in, verification, org-wide rollout): [`connectors/google-chat/plugin/SETUP.md`](./connectors/google-chat/plugin/SETUP.md).
