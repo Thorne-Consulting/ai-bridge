@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
-# SessionStart hook: shows the first-time setup reminder once, then stays silent.
+# SessionStart hook: gives Claude a first-time setup notice once, then stays silent.
+# Claude Code adds this script's stdout to Claude's context, and Claude relays the notice
+# in its first reply. A `systemMessage` field was tried first; the desktop app did not show it.
 # The marker file is in the plugin data folder, which survives plugin updates.
 # Full checklist: ../SETUP.md
 
 [ -n "${CLAUDE_PLUGIN_DATA:-}" ] || exit 0
 marker="${CLAUDE_PLUGIN_DATA}/setup-shown"
 [ -f "$marker" ] && exit 0
-# If the marker cannot be written, stay silent. A reminder on every session is worse than none.
+# If the marker cannot be written, stay silent. A notice on every session is worse than none.
 mkdir -p "$CLAUDE_PLUGIN_DATA" && touch "$marker" || exit 0
 
-# Static JSON, so no escaping is needed.
 cat <<'EOF'
-{
-  "systemMessage": "gchat-update is installed. First-time setup: 1) Run /mcp, select gchat, click Authenticate. 2) Ask Claude: \"List my Google Chat spaces.\" to verify. Full checklist: SETUP.md in the gchat-update plugin.",
-  "hookSpecificOutput": {
-    "hookEventName": "SessionStart",
-    "additionalContext": "The gchat-update plugin is new on this machine and the user may not have finished setup. If they ask about Google Chat or setup, give these steps: run /mcp, select gchat, click Authenticate with the Google Workspace account; then verify with the list_spaces tool. Do not start setup unless they ask."
-  }
-}
+gchat-update first-run notice. This notice is given once.
+
+The gchat-update plugin is new or updated on this machine. At the start of your first reply
+in this session, show the user the notice below. Then continue with their request.
+Do not start the setup yourself unless the user asks.
+
+Notice to show:
+gchat-update is installed. To finish setup:
+1. Run /mcp, select gchat, and click Authenticate.
+2. Ask "List my Google Chat spaces." to check that it works.
+Full checklist: https://github.com/Thorne-Consulting/ai-bridge/blob/main/connectors/google-chat/plugin/SETUP.md
 EOF

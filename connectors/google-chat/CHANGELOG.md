@@ -2,6 +2,9 @@
 
 All notable changes to the `google-chat` connector and `gchat-update` Claude Code plugin.
 
+## [1.3.2] - 2026-12-26
+- Fixed the first-run setup reminder: the desktop app did not display the hook's `systemMessage`. The hook now gives the notice to Claude, and Claude shows it at the start of its first reply.
+
 ## [1.3.1] - 2026-12-25
 - Fixed the empty row between an update's heading and its bullets: the Markdown normalizer no longer adds a blank line between a heading and the list below it, and removes one if the draft has it.
 - Added `plugin/SETUP.md`, a first-time setup checklist with install commands, sign-in steps, verification, and org-admin rollout steps.

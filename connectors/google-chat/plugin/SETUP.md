@@ -78,9 +78,11 @@ The plugin has a `SessionStart` hook in [`hooks/hooks.json`](./hooks/hooks.json)
 It runs [`scripts/first-run.sh`](./scripts/first-run.sh) when a session starts.
 The hook is on when the plugin is enabled. You do not enable it separately.
 
-- The first time, it shows a short reminder of steps 2 and 3.
+- The first time, it gives Claude a short notice about steps 2 and 3. Claude shows the notice
+  at the start of its first reply in that session.
 - It then writes a marker file, `setup-shown`, in the plugin data folder, and stays silent.
-- To see the reminder again, delete the marker:
+- It runs only when a new session starts. It does not run on resume or on `/reload-plugins`.
+- To see the reminder again, delete the marker and start a new session:
 
 ```bash
 rm ~/.claude/plugins/data/*gchat-update*/setup-shown
