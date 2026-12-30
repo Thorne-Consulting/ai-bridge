@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "google-calendar": {
+      "type": "http",
+      "url": "https://gcal-mcp-server.mythorneai.workers.dev/mcp"
+    },
+    "google-chat": {
+      "type": "http",
+      "url": "https://gchat-mcp-server.mythorneai.workers.dev/mcp"
+    }
+  }
+}

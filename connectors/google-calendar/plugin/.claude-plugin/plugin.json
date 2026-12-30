@@ -1,8 +1,0 @@
-{
-  "name": "gcal-bridge",
-  "version": "1.0.1",
-  "description": "ThorneX's Google Calendar bridge: events, availability, and RSVPs via Google's official Calendar MCP API through our zero-secret OAuth proxy.",
-  "author": {
-    "name": "Sirshak Bohara - ThorneX"
-  }
-}

@@ -1,0 +1,8 @@
+{
+  "name": "thornex-engineering",
+  "version": "2.0.0",
+  "description": "ThorneX engineering tools for Claude: post status updates to Google Chat and work with Google Calendar. One Google sign-in for each service, and no secrets on your machine.",
+  "author": {
+    "name": "Sirshak Bohara"
+  }
+}

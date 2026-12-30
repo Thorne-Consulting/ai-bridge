@@ -17,7 +17,7 @@ import type { Env } from "./types";
 
 export function createKimaiServer(env: Env, props: AuthProps): McpServer {
   const server = new McpServer({
-    name: "kimai-time",
+    name: "kimai",
     version: "1.0.0",
   });
 

@@ -21,24 +21,24 @@ connectors/<name>/
 ├── .dev.vars.example
 ├── .gitignore
 ├── README.md                 # upstream setup + wrangler deploy commands
-├── src/
-│   ├── index.ts              # createMcpWorker(...) (~12 lines)
-│   ├── types.ts              # Env extending BaseAuthEnv & McpWorkerEnv
-│   ├── auth.ts               # createOAuthProxyHandler OR createTokenLinkHandler
-│   ├── client.ts             # upstream HTTP API wrapper
-│   └── tools.ts              # McpServer tool definitions
-└── plugin/
-    ├── .claude-plugin/plugin.json
-    ├── .mcp.json             # https://<name>.mcp.<domain>/mcp (no secrets!)
-    └── skills/<skill_name>/SKILL.md
+└── src/
+    ├── index.ts              # createMcpWorker(...) (~12 lines)
+    ├── types.ts              # Env extending BaseAuthEnv & McpWorkerEnv
+    ├── auth.ts               # createOAuthProxyHandler OR createTokenLinkHandler
+    ├── client.ts             # upstream HTTP API wrapper
+    └── tools.ts              # McpServer tool definitions
 ```
+
+The Claude Code side does not live in the connector folder. Everything ships in the one plugin, [`plugins/thornex-engineering/`](../plugins/thornex-engineering/).
 
 ## 3. Register It in the Repo
 
-1. Add the plugin entry to [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json).
+1. When the Worker is live, add it to the plugin. A server that is not deployed shows as failed for every user.
+   - Add the server to [`plugins/thornex-engineering/.mcp.json`](../plugins/thornex-engineering/.mcp.json). Use the plain service name as the key (`kimai`, not `kimai-time`), so it shows as `plugin:thornex-engineering:kimai`.
+   - Add its skill at `plugins/thornex-engineering/skills/<skill_name>/SKILL.md`.
+   - Bump `version` in the plugin's `plugin.json` and in [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json), and add a `## [x.y.z]` section to the plugin's `CHANGELOG.md`.
 2. Ensure `connectors/<name>/package.json` defines `"typecheck": "tsc --noEmit"` and `"build": "wrangler deploy --dry-run --outdir dist"` — Turborepo picks both up automatically in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
-3. Include the new plugin JSON paths in the root `validate:plugins` script in [`package.json`](../package.json).
-4. Run `npm install && npm run typecheck && npm run build && npm run validate:plugins` from the repo root.
+3. Run `npm install && npm run typecheck && npm run build && npm run validate:plugins` from the repo root.
 
 ## 4. Deploy (Automated CD + One-Time Setup)
 

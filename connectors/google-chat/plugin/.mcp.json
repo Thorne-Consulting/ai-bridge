@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "gchat": {
-      "type": "http",
-      "url": "https://gchat-mcp-server.mythorneai.workers.dev/mcp"
-    }
-  }
-}
