@@ -32,8 +32,8 @@
     {
       "name": "gcal-bridge",
       "source": "./connectors/google-calendar/plugin",
-      "description": "Access Google Calendar (events, availability, RSVPs) via Google's official Calendar MCP API through our zero-secret OAuth proxy.",
-      "version": "1.0.0"
+      "description": "ThorneX's Google Calendar bridge: events, availability, and RSVPs via Google's official Calendar MCP API through our zero-secret OAuth proxy.",
+      "version": "1.0.1"
     }
   ]
 }

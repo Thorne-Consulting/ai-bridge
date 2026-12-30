@@ -1,5 +1,8 @@
 {
   "name": "github-bridge",
   "version": "1.0.0",
-  "description": "Inspect repositories, PRs, issues, and code across GitHub with zero-secret OAuth from Claude Code."
+  "description": "Inspect repositories, PRs, issues, and code across GitHub with zero-secret OAuth from Claude Code.",
+  "author": {
+    "name": "Sirshak Bohara - ThorneX"
+  }
 }
