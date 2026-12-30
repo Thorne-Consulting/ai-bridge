@@ -1,6 +1,6 @@
 # Platform Extensions (`extensions/`)
 
-This directory holds **platform-side plugins and extensions** installed directly onto self-hosted services — distinct from Claude Code plugins (which live inside `connectors/<name>/plugin/`).
+This directory holds **platform-side plugins and extensions** installed directly onto self-hosted services — distinct from Claude Code plugins (which live inside `plugins/thornex-engineering/`).
 
 ## When to Add a Platform Extension vs. Using Built-In API Auth
 

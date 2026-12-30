@@ -38,19 +38,17 @@ function walkFiles(dir) {
 
 const marketplacePath = ".claude-plugin/marketplace.json";
 const marketplace = readJson(marketplacePath);
-const marketplaceMap = new Map(
-  (marketplace.plugins ?? []).map((p) => [p.source.replace(/^\.\//, ""), p])
-);
 
-for (const entry of fs.readdirSync("connectors", { withFileTypes: true })) {
-  if (!entry.isDirectory()) continue;
-
-  const connectorDir = path.join("connectors", entry.name);
-  const pluginDir = path.join(connectorDir, "plugin");
+// Every plugin the marketplace publishes is checked. A plugin is one folder under `plugins/`.
+for (const mpEntry of marketplace.plugins ?? []) {
+  const pluginDir = path.normalize(String(mpEntry.source ?? ""));
   const manifestPath = path.join(pluginDir, ".claude-plugin/plugin.json");
   const mcpPath = path.join(pluginDir, ".mcp.json");
 
-  if (!fs.existsSync(manifestPath)) continue;
+  if (!fs.existsSync(manifestPath)) {
+    fail(`${marketplacePath} entry "${mpEntry.name}" points to "${pluginDir}", which has no plugin.json`);
+    continue;
+  }
 
   const manifest = readJson(manifestPath);
   if (!STRICT_SEMVER.test(manifest.version ?? "")) {
@@ -67,16 +65,11 @@ for (const entry of fs.readdirSync("connectors", { withFileTypes: true })) {
   }
 
   // Verify marketplace.json stays in sync with plugin.json
-  const mpEntry = marketplaceMap.get(pluginDir);
-  if (!mpEntry) {
-    fail(`${marketplacePath} is missing entry for "${pluginDir}"`);
-  } else {
-    if (mpEntry.name !== manifest.name) {
-      fail(`Name mismatch for ${pluginDir}: marketplace="${mpEntry.name}" vs plugin.json="${manifest.name}"`);
-    }
-    if (mpEntry.version !== manifest.version) {
-      fail(`Version mismatch for ${pluginDir}: marketplace="${mpEntry.version}" vs plugin.json="${manifest.version}"`);
-    }
+  if (mpEntry.name !== manifest.name) {
+    fail(`Name mismatch for ${pluginDir}: marketplace="${mpEntry.name}" vs plugin.json="${manifest.name}"`);
+  }
+  if (mpEntry.version !== manifest.version) {
+    fail(`Version mismatch for ${pluginDir}: marketplace="${mpEntry.version}" vs plugin.json="${manifest.version}"`);
   }
 
   // Verify SKILL.md embedded version stays in sync when declared
@@ -93,7 +86,7 @@ for (const entry of fs.readdirSync("connectors", { withFileTypes: true })) {
   }
 
   // Verify CHANGELOG.md includes the current plugin version when present
-  const changelogPath = path.join(connectorDir, "CHANGELOG.md");
+  const changelogPath = path.join(pluginDir, "CHANGELOG.md");
   if (fs.existsSync(changelogPath)) {
     const changelog = fs.readFileSync(changelogPath, "utf8");
     const hasHeading = changelog.split(/\r?\n/).some((line) => {

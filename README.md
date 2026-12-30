@@ -14,8 +14,10 @@ ai-bridge/
 ├── packages/
 │   ├── auth-core/                  # Shared OAuth 2.1 proxy, API-token linking, AES-256-GCM encryption
 │   └── mcp-kit/                    # Shared Web Standard Streamable HTTP MCP Worker wrapper
-├── connectors/
-│   └── google-chat/                # Google Chat MCP Worker + gchat-update Claude Code plugin
+├── connectors/                     # One Cloudflare Worker (remote MCP server) per service
+│   └── google-chat/                # Google Chat MCP Worker
+├── plugins/
+│   └── thornex-engineering/        # The one Claude Code plugin: MCP servers, skills, hooks
 ├── extensions/                     # Platform-side plugins (e.g., custom Kimai 2 PHP/Symfony bundles)
 └── docs/
     └── adding-a-connector.md       # Checklist for adding new connectors
@@ -29,7 +31,7 @@ ai-bridge/
 | [`kimai`](./connectors/kimai/) | `TokenLinkAdapter` (Kimai 2 Bearer API token) | Ready to deploy |
 | [`outline`](./connectors/outline/) | `TokenLinkAdapter` (Outline API token) | Ready to deploy |
 | [`github`](./connectors/github/) | `OAuthProxyAdapter` (GitHub OAuth / GitHub App) | Ready to deploy |
-| [`google-calendar`](./connectors/google-calendar/) | `OAuthProxyAdapter` + `createMcpProxyWorker` (`calendarmcp.googleapis.com/mcp/v1`) | Ready to deploy |
+| [`google-calendar`](./connectors/google-calendar/) | `OAuthProxyAdapter` + `createMcpProxyWorker` (`calendarmcp.googleapis.com/mcp/v1`) | Live (auto-deploys via CD) |
 
 ## Quick Commands
 
@@ -56,6 +58,8 @@ npm run validate:plugins
 /plugin marketplace add Thorne-Consulting/ai-bridge
 ```
 
-Then install `gchat-update`, run `/mcp`, select **gchat**, and click **Authenticate**.
+Then install `thornex-engineering`, run `/mcp`, and click **Authenticate** on **google-chat** and on **google-calendar**.
 
-Full first-time checklist (install, sign-in, verification, org-wide rollout): [`connectors/google-chat/plugin/SETUP.md`](./connectors/google-chat/plugin/SETUP.md).
+Everything we publish ships in this one plugin. Its MCP servers show as `plugin:thornex-engineering:<service>`. A connector joins the plugin when its Worker is live; `kimai`, `outline` and `github` are not in it yet.
+
+Full first-time checklist (install, sign-in, verification, org-wide rollout): [`plugins/thornex-engineering/SETUP.md`](./plugins/thornex-engineering/SETUP.md).

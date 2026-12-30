@@ -17,7 +17,7 @@ import type { Env } from "./types";
 
 export function createGitHubServer(env: Env, props: AuthProps): McpServer {
   const server = new McpServer({
-    name: "github-bridge",
+    name: "github",
     version: "1.0.0",
   });
 

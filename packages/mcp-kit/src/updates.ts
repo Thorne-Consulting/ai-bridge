@@ -2,9 +2,9 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 export interface UpdateCheckConfig {
-  /** Connector folder name under `connectors/`, e.g. `"google-chat"`. */
+  /** Connector folder name under `connectors/`, e.g. `"google-chat"`. Used as cache key and result label. */
   connector: string;
-  /** Plugin name in `.claude-plugin/marketplace.json`, e.g. `"gchat-update"`. */
+  /** Plugin name in `.claude-plugin/marketplace.json`, e.g. `"thornex-engineering"`. */
   pluginName: string;
   /** GitHub repo slug in `owner/repo` format. Defaults to `"Thorne-Consulting/ai-bridge"`. */
   githubRepo?: string;
@@ -50,6 +50,8 @@ const cache = new Map<string, CacheEntry>();
 const DEFAULT_CACHE_TTL_MS = 15 * 60 * 1000;
 const DEFAULT_GITHUB_REPO = "Thorne-Consulting/ai-bridge";
 const DEFAULT_BRANCH = "main";
+/** Every connector ships in the one bundled plugin, so they all check the same path. */
+const PLUGIN_PATH = "plugins/thornex-engineering";
 const STRICT_SEMVER_REGEX = /^\d+\.\d+\.\d+$/;
 const MAX_CHANGELOG_CHARS = 2000;
 const UPDATE_COMMAND = "/plugin marketplace update ai-bridge";
@@ -168,7 +170,7 @@ async function fetchLatestMetadata(
   const commitsUrl =
     `https://api.github.com/repos/${repo}/commits` +
     `?sha=${encodeURIComponent(branch)}` +
-    `&path=${encodeURIComponent(`connectors/${config.connector}/plugin`)}` +
+    `&path=${encodeURIComponent(PLUGIN_PATH)}` +
     `&per_page=1`;
 
   const commitsRes = await fetchFn(commitsUrl, {
@@ -194,15 +196,15 @@ async function fetchLatestMetadata(
   const latestCommit = commits[0];
   const commitSha = latestCommit?.sha?.trim();
   if (!commitSha || !/^[0-9a-f]{40}$/i.test(commitSha)) {
-    throw new Error(`No valid commit SHA found for connectors/${config.connector}/plugin.`);
+    throw new Error(`No valid commit SHA found for ${PLUGIN_PATH}.`);
   }
 
   const signatureVerified = latestCommit?.commit?.verification?.verified === true;
   const verificationReason = latestCommit?.commit?.verification?.reason ?? "unknown";
 
   // Pin subsequent raw fetches to the exact verified commit SHA (prevents TOCTOU against mutable `main`).
-  const base = `https://raw.githubusercontent.com/${repo}/${commitSha}/connectors/${config.connector}`;
-  const pluginUrl = `${base}/plugin/.claude-plugin/plugin.json`;
+  const base = `https://raw.githubusercontent.com/${repo}/${commitSha}/${PLUGIN_PATH}`;
+  const pluginUrl = `${base}/.claude-plugin/plugin.json`;
   const changelogUrl = `${base}/CHANGELOG.md`;
 
   const [pluginRes, changelogRes] = await Promise.all([
@@ -224,7 +226,7 @@ async function fetchLatestMetadata(
   }
 
   const changelogRaw = changelogRes.ok ? await changelogRes.text() : "";
-  const sourceUrl = `https://github.com/${repo}/blob/${commitSha}/connectors/${config.connector}/CHANGELOG.md`;
+  const sourceUrl = `https://github.com/${repo}/blob/${commitSha}/${PLUGIN_PATH}/CHANGELOG.md`;
 
   const entry: CacheEntry = {
     expiresAt: now + (config.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS),

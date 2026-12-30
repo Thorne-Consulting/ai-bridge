@@ -3,4 +3,4 @@
 /packages/auth-core/ @boharasirshak
 /packages/mcp-kit/ @boharasirshak
 /scripts/ @boharasirshak
-/connectors/*/plugin/scripts/ @boharasirshak
+/plugins/*/scripts/ @boharasirshak

@@ -7,5 +7,5 @@ description: Checks Google Calendar events, finds free time slots, creates/updat
 
 1. **Read freely, confirm changes**
    - Use read tools (`list_calendars`, `list_events`, `search_events`, `suggest_time`, `get_event`) directly.
-   - If you hit an authentication error, tell the user to run `/mcp` → select `thorne-google-calendar` → click **Authenticate**.
+   - If you hit an authentication error, tell the user to run `/mcp` → select `google-calendar` → click **Authenticate**.
    - Before calling `create_event`, `update_event`, `delete_event`, or `respond_to_event`, show the event title, time/timezone, attendees, and location/link, and wait for explicit confirmation.

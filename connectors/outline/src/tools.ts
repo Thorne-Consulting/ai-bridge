@@ -16,7 +16,7 @@ import type { Env } from "./types";
 
 export function createOutlineServer(env: Env, props: AuthProps): McpServer {
   const server = new McpServer({
-    name: "outline-docs",
+    name: "outline",
     version: "1.0.0",
   });
 

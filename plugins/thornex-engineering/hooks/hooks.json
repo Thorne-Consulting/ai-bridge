@@ -1,5 +1,5 @@
 {
-  "description": "Shows the gchat-update first-time setup reminder once after install",
+  "description": "Shows the thornex-engineering first-time setup reminder once after install",
   "hooks": {
     "SessionStart": [
       {

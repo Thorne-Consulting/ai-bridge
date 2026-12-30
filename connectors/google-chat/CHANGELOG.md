@@ -1,6 +1,7 @@
 # Changelog
 
-All notable changes to the `google-chat` connector and `gchat-update` Claude Code plugin.
+All notable changes to the `google-chat` connector and, up to 1.3.2, the `gchat-update` Claude Code plugin.
+From 2.0.0, plugin changes are in [`plugins/thornex-engineering/CHANGELOG.md`](../../plugins/thornex-engineering/CHANGELOG.md).
 
 ## [1.3.2] - 2026-12-26
 - Fixed the first-run setup reminder: the desktop app did not display the hook's `systemMessage`. The hook now gives the notice to Claude, and Claude shows it at the start of its first reply.

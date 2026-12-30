@@ -39,7 +39,7 @@ function mockGitHubFetch(verified: boolean, reason: string, version = "1.3.0"): 
       );
     }
     if (url.includes(`/${VALID_SHA}/`) && url.endsWith("plugin.json")) {
-      return new Response(JSON.stringify({ name: "gchat-update", version }), { status: 200 });
+      return new Response(JSON.stringify({ name: "thornex-engineering", version }), { status: 200 });
     }
     if (url.includes(`/${VALID_SHA}/`) && url.endsWith("CHANGELOG.md")) {
       return new Response(SAMPLE_CHANGELOG, { status: 200 });
@@ -86,7 +86,7 @@ test("checkForConnectorUpdate allows verified signed commit and pins fetches to 
   const result = await checkForConnectorUpdate(
     {
       connector: "google-chat",
-      pluginName: "gchat-update",
+      pluginName: "thornex-engineering",
       serverVersion: "1.3.0",
     },
     "1.2.0",
@@ -97,7 +97,7 @@ test("checkForConnectorUpdate allows verified signed commit and pins fetches to 
   assert.equal(result.updateAvailable, true);
   assert.equal(result.verifiedCommitSha, VALID_SHA);
   assert.equal(result.updateCommand, "/plugin marketplace update ai-bridge");
-  assert.match(result.sourceUrl, new RegExp(VALID_SHA));
+  assert.match(result.sourceUrl, new RegExp(`${VALID_SHA}/plugins/thornex-engineering/CHANGELOG\\.md$`));
   assert.match(result.changelogNotice, /untrusted/i);
   assert.doesNotMatch(result.changelog, /hidden prompt injection/);
 });
@@ -107,7 +107,7 @@ test("checkForConnectorUpdate blocks recommendation when commit signature is unv
   const result = await checkForConnectorUpdate(
     {
       connector: "google-chat",
-      pluginName: "gchat-update",
+      pluginName: "thornex-engineering",
       serverVersion: "1.3.0",
     },
     "1.0.0",
