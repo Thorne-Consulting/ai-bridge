@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "google-calendar": {
+    "thorne-google-calendar": {
       "type": "http",
       "url": "https://gcal-mcp-server.mythorneai.workers.dev/mcp"
     }

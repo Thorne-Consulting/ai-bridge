@@ -1,5 +1,8 @@
 {
   "name": "outline-docs",
   "version": "1.0.0",
-  "description": "Search, read, create, and update documentation in Outline wiki directly from Claude Code."
+  "description": "Search, read, create, and update documentation in Outline wiki directly from Claude Code.",
+  "author": {
+    "name": "Sirshak Bohara - ThorneX"
+  }
 }
