@@ -6,6 +6,8 @@ export interface Env extends BaseAuthEnv, McpWorkerEnv {
   GOOGLE_CLIENT_SECRET: string;
   /** Optional Google Workspace domain restriction (e.g., "company.com"). */
   ALLOWED_HOSTED_DOMAIN?: string;
+  /** Optional GitHub token for `check_updates`. Read-only access to public repositories is enough. */
+  GITHUB_TOKEN?: string;
 }
 
 export interface ChatSpace {

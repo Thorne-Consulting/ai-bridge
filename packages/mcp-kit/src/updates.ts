@@ -16,6 +16,12 @@ export interface UpdateCheckConfig {
   requireVerifiedSignature?: boolean;
   /** In-memory cache TTL in ms. Defaults to 15 minutes. */
   cacheTtlMs?: number;
+  /**
+   * Optional GitHub token; read-only access to public repositories is enough.
+   * Without it, GitHub counts requests against the Worker's shared IP address
+   * (60 per hour for everyone on that IP), so the check fails often.
+   */
+  githubToken?: string;
 }
 
 export interface UpdateCheckResult {
@@ -178,13 +184,22 @@ async function fetchLatestMetadata(
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
       "User-Agent": "ai-bridge-update-check",
+      ...(config.githubToken ? { Authorization: `Bearer ${config.githubToken}` } : {}),
     },
   });
 
   if (!commitsRes.ok) {
-    if (commitsRes.status === 403 || commitsRes.status === 429) {
+    // A 403 is a rate limit only when GitHub says so. A bad token is also a 403 or 401.
+    const rateLimited =
+      commitsRes.status === 429 ||
+      commitsRes.headers.get("x-ratelimit-remaining") === "0" ||
+      commitsRes.headers.has("retry-after");
+    if (rateLimited) {
+      const hint = config.githubToken
+        ? "Try again shortly."
+        : "Set the GITHUB_TOKEN secret on the Worker to raise the limit.";
       throw new Error(
-        `GitHub API rate limit reached (${commitsRes.status}) while verifying commit signature. Try again shortly.`
+        `GitHub API rate limit reached (${commitsRes.status}) while verifying commit signature. ${hint}`
       );
     }
     throw new Error(

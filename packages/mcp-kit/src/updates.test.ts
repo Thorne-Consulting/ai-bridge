@@ -118,3 +118,46 @@ test("checkForConnectorUpdate blocks recommendation when commit signature is unv
   assert.equal(result.updateAvailable, false);
   assert.match(result.blockedReason ?? "", /failed GitHub signature verification/i);
 });
+
+test("checkForConnectorUpdate sends the GitHub token only to the GitHub API", async () => {
+  clearUpdateCheckCache();
+  const seen: Array<{ url: string; auth: string | null }> = [];
+  const inner = mockGitHubFetch(true, "valid");
+  const recording = (async (input: string | URL | Request, init?: RequestInit) => {
+    seen.push({ url: String(input), auth: new Headers(init?.headers).get("authorization") });
+    return inner(input, init);
+  }) as typeof fetch;
+
+  await checkForConnectorUpdate(
+    { connector: "google-chat", pluginName: "thornex-engineering", serverVersion: "1.3.3", githubToken: "test-token" },
+    "1.2.0",
+    recording
+  );
+
+  const api = seen.filter((r) => r.url.startsWith("https://api.github.com/"));
+  const raw = seen.filter((r) => !r.url.startsWith("https://api.github.com/"));
+  assert.equal(api.length, 1);
+  assert.equal(api[0]!.auth, "Bearer test-token");
+  assert.equal(raw.length, 2);
+  assert.ok(raw.every((r) => r.auth === null));
+});
+
+test("checkForConnectorUpdate tells a rate limit apart from another 403", async () => {
+  const respond = (headers: Record<string, string>) =>
+    (async () => new Response("{}", { status: 403, headers })) as unknown as typeof fetch;
+  const config = { connector: "google-chat", pluginName: "thornex-engineering", serverVersion: "1.3.3" };
+
+  clearUpdateCheckCache();
+  await assert.rejects(
+    checkForConnectorUpdate(config, "1.0.0", respond({ "x-ratelimit-remaining": "0" })),
+    /rate limit reached \(403\).*GITHUB_TOKEN/
+  );
+  await assert.rejects(
+    checkForConnectorUpdate({ ...config, githubToken: "test-token" }, "1.0.0", respond({ "x-ratelimit-remaining": "0" })),
+    /rate limit reached \(403\).*Try again shortly/
+  );
+  await assert.rejects(
+    checkForConnectorUpdate(config, "1.0.0", respond({ "x-ratelimit-remaining": "42" })),
+    /Failed to verify latest plugin commit \(403\)/
+  );
+});
