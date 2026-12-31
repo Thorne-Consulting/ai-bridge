@@ -107,6 +107,11 @@ openssl rand -hex 32 | npx wrangler secret put COOKIE_ENCRYPTION_KEY
 
 # 7. Deploy the Worker
 npm run deploy
+
+# 8. Optional, but needed for a reliable `check_updates`: a GitHub token.
+#    Create a fine-grained token with "Public repositories (read-only)" access and no extra permissions.
+#    Without it, GitHub limits the Worker by its shared IP address and the check fails often.
+npx wrangler secret put GITHUB_TOKEN
 ```
 
 Wrangler will print your deployed URL (e.g. `https://gchat-mcp-server.<YOUR_SUBDOMAIN>.workers.dev`).
