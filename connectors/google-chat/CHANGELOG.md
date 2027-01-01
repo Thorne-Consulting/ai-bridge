@@ -3,6 +3,9 @@
 All notable changes to the `google-chat` connector and, up to 1.3.2, the `gchat-update` Claude Code plugin.
 From 2.0.0, plugin changes are in [`plugins/thornex-engineering/CHANGELOG.md`](../../plugins/thornex-engineering/CHANGELOG.md).
 
+## [1.3.4] - 2026-12-31
+- Fixed a reconnect loop that used up the Workers KV daily read limit: `GET /mcp` opened an SSE stream that closed at once, so each open Claude session reconnected about once a second, and each reconnect cost a KV read. The Worker now answers `GET /mcp` with 405, which tells the client that there is no stream.
+
 ## [1.3.3] - 2026-12-30
 - Fixed `check_updates` failing with a GitHub 403: the Worker called the GitHub API with no token, so GitHub counted the requests against Cloudflare's shared IP addresses. The Worker now sends the optional `GITHUB_TOKEN` secret.
 - The error now says "rate limit" only when GitHub reports one.

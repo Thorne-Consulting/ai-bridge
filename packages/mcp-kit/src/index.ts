@@ -115,6 +115,13 @@ export function createMcpWorker<Env extends McpWorkerEnv, Props extends object>(
         return new Response("Not Found", { status: 404 });
       }
 
+      // This server is stateless and has no SSE stream to offer. Without this 405, a GET
+      // opens a stream that closes at once and the client reconnects about once a second.
+      // Each reconnect costs a KV read in the OAuth provider.
+      if (request.method !== "POST") {
+        return new Response("Method Not Allowed", { status: 405, headers: { Allow: "POST" } });
+      }
+
       const server = options.createServer(this.env, this.ctx.props);
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
